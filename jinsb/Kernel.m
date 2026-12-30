@@ -86,7 +86,14 @@ int kernel_run(void (*hook)(void)) {
     // next session hangs until a reboot. Ask for background time so that leaving the app does not suspend it half-way.
     UIApplication *app = UIApplication.sharedApplication; __block UIBackgroundTaskIdentifier task = UIBackgroundTaskInvalid;
     task = [app beginBackgroundTaskWithName:@"kernel session" expirationHandler:^{ app_log("[K] background time is over while the kernel session is open"); [app endBackgroundTask:task]; task = UIBackgroundTaskInvalid; }];
+    // The plan that worked on this device before is kept (see gKRWExtGenericS9).
+    NSUserDefaults *ud = NSUserDefaults.standardUserDefaults; gKRWExtGenericS9 = [ud boolForKey:@"krw.genericS9"];
     int s = krw_init(logger);
+    if (s != KRWStatusOK && !gKRWExtGenericS9 && [krw_last_error() containsString:@"did not reach the pinned post-store failure: loaded=1"]) {
+        L(@"[K] the native zero model loaded completely on this device (%@): trying the generic models", krw_last_error());
+        gKRWExtGenericS9 = 1; s = krw_init(logger);
+        if (s == KRWStatusOK) [ud setBool:YES forKey:@"krw.genericS9"]; else gKRWExtGenericS9 = 0;
+    }
     if (s != KRWStatusOK) {
         NSArray *lines; @synchronized (tail) { lines = [tail copy]; } for (NSString *line in lines) app_log(line.UTF8String);
         L(@"[K] RESULT: kernel read/write not available (%d): %@", s, krw_last_error()); return -1; }
