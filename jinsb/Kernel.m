@@ -25,7 +25,7 @@ int fc_kernel_39bit(void) { return (gInfo.kernelBase >> 40) == 0xffffff; }
 static int addr_ok(uint64_t a) {
     uint64_t v = a | 0xff00000000000000ull, base = gInfo.kernelBase | 0xff00000000000000ull, heap = gHeapAnchor | 0xff00000000000000ull;
     if (v >= base - 0x4000000ull && v < base + 0x10000000ull) return 1;
-    if (fc_kernel_39bit() && gHeapAnchor) return v > heap - (96ull << 30) && v < heap + (96ull << 30);
+    if (fc_kernel_39bit() && gHeapAnchor) return (v > heap ? v - heap : heap - v) < (96ull << 30);       // (a sum would wrap: the heap is near the top)
     return v >= 0xfffffe0000000000ull && v < 0xfffffffffffff000ull;
 }
 int fc_kread(uint64_t address, void *out, uint32_t size) {
