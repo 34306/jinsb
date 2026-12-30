@@ -71,14 +71,25 @@ uint64_t fc_proc(void) { return gProc; }
 uint64_t fc_task(void) { return gTask; }
 
 int kernel_run(void (*hook)(void)) {
-    krw_log_block_t logger = ^(NSString *line) { if ([NSProcessInfo.processInfo.arguments containsObject:@"klog"]) app_log([NSString stringWithFormat:@"[K] %6.2f %@", CFAbsoluteTimeGetCurrent() - gT0, line].UTF8String); };
+    // The engine's own log: shown as it comes with the launch argument "klog"; else its last lines are kept and
+    // shown when the session fails, so that a report of a failure carries them.
+    static NSMutableArray<NSString *> *tail; static dispatch_once_t once; dispatch_once(&once, ^{ tail = [NSMutableArray array]; });
+    @synchronized (tail) { [tail removeAllObjects]; }
+    BOOL live = [NSProcessInfo.processInfo.arguments containsObject:@"klog"];
+    krw_log_block_t logger = ^(NSString *line) {
+        if ([line hasPrefix:@"KASLR DISCLOSURE"]) return;
+        NSString *text = [NSString stringWithFormat:@"[K] %6.2f %@", CFAbsoluteTimeGetCurrent() - gT0, line];
+        if (live) app_log(text.UTF8String); else @synchronized (tail) { [tail addObject:text]; if (tail.count > 30) [tail removeObjectAtIndex:0]; }
+    };
     double t0 = CFAbsoluteTimeGetCurrent(); int rc = -1; gT0 = t0;
     // A session must be closed by the process that opened it: the fast read path stays redirected otherwise, and the
     // next session hangs until a reboot. Ask for background time so that leaving the app does not suspend it half-way.
     UIApplication *app = UIApplication.sharedApplication; __block UIBackgroundTaskIdentifier task = UIBackgroundTaskInvalid;
     task = [app beginBackgroundTaskWithName:@"kernel session" expirationHandler:^{ app_log("[K] background time is over while the kernel session is open"); [app endBackgroundTask:task]; task = UIBackgroundTaskInvalid; }];
     int s = krw_init(logger);
-    if (s != KRWStatusOK) { L(@"[K] RESULT: kernel read/write not available (%d): %@", s, krw_last_error()); return -1; }
+    if (s != KRWStatusOK) {
+        NSArray *lines; @synchronized (tail) { lines = [tail copy]; } for (NSString *line in lines) app_log(line.UTF8String);
+        L(@"[K] RESULT: kernel read/write not available (%d): %@", s, krw_last_error()); return -1; }
     gInfo = krw_info(); gSocket = krw_ext_socket_carrier();
     L(@"[K] %.1f s: kernel read/write ready (slide 0x%llx, %s carrier)", CFAbsoluteTimeGetCurrent() - t0, gInfo.kernelSlide, gSocket ? "socket" : "ANE");
     do {
