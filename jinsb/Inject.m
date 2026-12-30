@@ -102,7 +102,8 @@ static uint64_t thread_of_port(mach_port_name_t name) {
 static uint64_t own_thread(pthread_t t, uint32_t *ctid) {
     uint64_t tid = 0, v[2] = {0}, th = thread_of_port(pthread_mach_thread_np(t)); pthread_threadid_np(t, &tid);
     // only an address in the neighbourhood of a known thread is read at all
-    if (!th || (th & 0xf) || !g_first || ((th ^ g_first) & 0x00fffff000000000ull)) { L(@"[INJ] thread port 0x%x leads to 0x%llx - not a thread", pthread_mach_thread_np(t), th); return 0; }
+    // (threads are 8-byte aligned: on the iPad Air 5 one sits at ...0b48)
+    if (!th || (th & 0x7) || !g_first || ((th ^ g_first) & 0x00fffff000000000ull)) { L(@"[INJ] thread port 0x%x leads to 0x%llx - not a thread (this task's first thread is 0x%llx)", pthread_mach_thread_np(t), th, g_first); return 0; }
     if (kr(th + O->i_th_ctid - 8, v, 16)) return 0;
     if (v[0] != tid) { L(@"[INJ] thread 0x%llx has id 0x%llx, expected 0x%llx", th, v[0], tid); return 0; }
     if (ctid) *ctid = (uint32_t)v[1]; return th;
