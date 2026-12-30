@@ -529,8 +529,8 @@ static int bootstrap_main(void) {
     uint64_t ths[8], tros[8]; static uint8_t tw[8][WIN]; int nth = 0; uint64_t th = k64(SBT + O->i_task_threads); const uint32_t LO = O->i_th_excinfo - 0x20;
     // Soon after boot a workqueue thread can stand among the first threads for a while (2026-11-20 21:11 and 21:13:
     // "1 regular threads", "2 regular threads", 55 s and 75 s after SpringBoard came up). It goes away by itself:
-    // the walk is repeated for up to half a minute before the bootstrap gives up.
-    for (int attempt = 0; attempt < (g_target ? 3 : 16); attempt++) {
+    // the walk is repeated for up to a minute before the bootstrap gives up.
+    for (int attempt = 0; attempt < (g_target ? 3 : 31); attempt++) {
         uint32_t stop = 0; int hops = 0; nth = 0; th = k64(SBT + O->i_task_threads);
         while (th && th != SBT + O->i_task_threads && nth < 8) {
             CHECK(kp_ok(th), "thread list link 0x%llx", th);
@@ -539,7 +539,10 @@ static int bootstrap_main(void) {
             if (g_target && ++hops > 64) break;
             // active bits: 0x07 = active, ipc_active, started. A thread of an ordinary app may also carry 0x08 (fixed
             // scheduling parameters: its main thread) and 0x40 (parked while the app is suspended).
-            if (((*(uint32_t *)(m - 8) >> 24) & (g_target ? 0xB7 : 0xFF)) != 0x07) { stop = *(uint32_t *)(m - 8); if (!g_target) break;
+            // SpringBoard: such a thread goes away by itself once SpringBoard has settled after a respring, so the walk
+            // waits for that, 40 s. One was seen to stay longer (iPhone14,7 with 27.0.1: flags 0x0f on the second
+            // thread for more than 30 s); after the 40 s it is stepped over like in an app, at most four of them.
+            if (((*(uint32_t *)(m - 8) >> 24) & (g_target ? 0xB7 : 0xFF)) != 0x07) { stop = *(uint32_t *)(m - 8); if (!g_target && (attempt < 20 || ++hops > 4)) break;
                 th = *(uint64_t *)(tw[nth] + (O->i_th_tro - 0x10 - LO)); continue; }        // an app: workqueue threads are skipped
             if (g_target) { uint64_t tr[8] = {0}, trp = *(uint64_t *)(tw[nth] + (O->i_th_tro - LO)); int mine = 0;      // the thread must belong to the target
                 if (!kp_ok(trp) || kr(trp, tr, 0x40)) return -1; for (int j = 1; j < 8; j++) if (((tr[j] ^ SBT) & 0xffffffffffull) == 0) mine = 1;
@@ -547,8 +550,9 @@ static int bootstrap_main(void) {
             ths[nth] = th; tros[nth] = *(uint64_t *)(tw[nth] + (O->i_th_tro - LO)); th = *(uint64_t *)(tw[nth] + (O->i_th_tro - 0x10 - LO)); nth++;
         }
         if (nth >= (g_target ? 2 : 3)) break;
-        L(@"[INJ] SpringBoard thread list: %d regular thread(s), then one with flags word 0x%08x - waiting (%d)", nth, stop, attempt + 1);
-        if (attempt < (g_target ? 2 : 15)) sleep(2);
+        if (!g_target && attempt == 0) L(@"[INJ] SpringBoard is still settling (after a respring this takes up to a minute): waiting, please keep the app open");
+        if (g_target || attempt % 5 == 4) L(@"[INJ] SpringBoard thread list: %d regular thread(s), then one with flags word 0x%08x - waiting (%d)", nth, stop, attempt + 1);
+        if (attempt < (g_target ? 2 : 30)) sleep(2);
     }
     CHECK(nth >= (g_target ? 2 : 3), "SpringBoard thread list (%d regular threads)", nth);
     if (kr(ths[0] + O->i_th_jop - 8, q, 0x18)) return -1; uint64_t jop = q[1];
