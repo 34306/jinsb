@@ -63,7 +63,7 @@ typedef struct { mach_msg_header_t h; NDR_record_t ndr; kern_return_t ret; int32
 // One entry per fault address: a hook (MSHookMessageEx), a method whose implementation is local code (a method of a
 // tweak class's twin, %new), or a block handed to SpringBoard.
 enum { E_HOOK, E_METHOD, E_BLOCK };
-typedef struct { uint8_t kind, meta, installed, fam; int stub, hits, slot, gk; char cname[64], sel[128], types[224]; IMP repl; uint64_t rcls, rsel, alias, orig, rmethod, fimp; const rl_layout *lay;
+typedef struct { uint8_t kind, meta, installed, fam; int stub, hits, slot, gk; char cname[64], sel[128], types[224]; IMP repl; rl_generic_hook gfn; void *gctx; uint64_t rcls, rsel, alias, orig, rmethod, fimp; const rl_layout *lay;
                  __unsafe_unretained id clsobj; void *blk; } rl_ent;
 static rl_ent *g_ent; static int g_nent, g_nstub, g_stub_ent[RL_MAXSTUB], g_armed = 1; static pthread_mutex_t g_entlock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_t g_owner; static int g_depth; static rstate g_entry[MAXDEPTH + 1];
@@ -231,7 +231,7 @@ static void handle_hook(int idx) {
                 if (!s->pobj) { uint64_t t; void *l = rl_scratch(s->psize, &t); rl_c("memcpy", 3, t, *x, (uint64_t)s->psize); memcpy(b.mutableBytes, l, s->psize); }
                 io[nio].rem = *x; io[nio].loc = b.mutableBytes; io[nio].size = s->psize; io[nio].isobj = s->pobj; nio++; *x = (uint64_t)b.mutableBytes; } }
         if (h->fam == 2 && selfobj) CFRetain((__bridge CFTypeRef)selfobj);         // an init method consumes its receiver
-        @try { if (!orphan) rl_local_invoke(fn, ret, f, RL_FRAME); }
+        @try { if (orphan) {} else if (h->gfn) h->gfn(h->gctx, h->types, h->stub, f, ret); else rl_local_invoke(fn, ret, f, RL_FRAME); }
         @catch (id e) { rl_log(@"[HOOK] exception in the local code of %s: %@", h->sel, e); memset(ret, 0, sizeof ret); }
         const rl_slot *s = &L->ret; x0 = RL_X(ret, 0); x1 = RL_X(ret, 1);
         if (s->kind == RL_INT && s->type == '@') { id res = (__bridge id)(void *)x0; NSMutableArray *owned = [NSMutableArray array]; x0 = rl_export(res, owned);
@@ -696,6 +696,17 @@ void MSHookMessageEx(Class cls, SEL sel, IMP imp, IMP *result) {
         if (h->stub < 0) rl_log(@"[HOOK] %s: no %%orig trampoline left (more than %d hooks with %%orig)", h->sel, RL_MAXSTUB); }
     if (g_rl_ready) install(i);
 }
+// A hook whose code is not a function of its own (a script, Script.m): `fn` gets the method's type encoding and the
+// argument registers as local values, and fills the result registers. The token calls the original (rl_hook_orig).
+static void generic_never(void) {}
+int rl_hook_generic(Class cls, SEL sel, rl_generic_hook fn, void *ctx) {
+    IMP orig = NULL; int before = g_nent; MSHookMessageEx(cls, sel, (IMP)generic_never, &orig);
+    if (g_nent == before || !orig) return -1;
+    rl_ent *h = &g_ent[g_nent - 1]; for (int i = g_nent - 1; i >= before; i--) if (g_ent[i].repl == (IMP)generic_never && !g_ent[i].gfn && !strcmp(g_ent[i].sel, sel_getName(sel))) { h = &g_ent[i]; break; }
+    h->gctx = ctx; h->gfn = fn;
+    return g_rl_ready && !h->installed ? -1 : h->stub;
+}
+void rl_hook_orig(int token, uint8_t *frame, uint8_t *ret) { rl_orig_dispatch((uint64_t)token, frame, ret); }
 void MSHookFunction(void *symbol, void *replace, void **result) {
     rl_log(@"[HOOK] MSHookFunction is not available: SpringBoard's code cannot be patched (the original is returned)"); if (result) *result = symbol;
 }

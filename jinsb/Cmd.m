@@ -128,6 +128,10 @@ void rl_cmd_loop(void) {
                     else if ([t[0] isEqualToString:@"pref"] && t.count > 3) { extern void prefs_set(NSString *, NSString *, id); extern id prefs_get(NSString *, NSString *);       // a tweak's setting, as the "Tweaks" tab would set it
                         NSString *v = [t[3] hasPrefix:@"\""] ? [t[3] substringWithRange:NSMakeRange(1, t[3].length - 2)] : t[3]; id value = [v isEqualToString:@"default"] ? nil : [v isEqualToString:@"YES"] ? (id)@YES : [v isEqualToString:@"NO"] ? (id)@NO : ((isdigit([v characterAtIndex:0]) || [v characterAtIndex:0] == '-') ? (id)@(v.doubleValue) : (id)v);
                         prefs_set(t[1], t[2], value); rl_log(@"[CMD]   %@.%@ = %@", t[1], t[2], prefs_get(t[1], t[2])); }
+                    else if ([t[0] isEqualToString:@"js"] && line.length > 3) { extern NSString *script_eval(NSString *); rl_log(@"[CMD]   %@", script_eval([line substringFromIndex:3])); }      // a line of JavaScript, as a script tweak would run it
+                    else if ([t[0] isEqualToString:@"tweak"] && t.count > 2) { extern void script_set_active(NSString *, BOOL); BOOL on = [t[2] isEqualToString:@"on"];      // a source tweak's switch
+                        rl_tweak_set(t[1], on); script_set_active(t[1], on); }
+                    else if ([t[0] isEqualToString:@"uninstall"] && t.count > 1) { extern void sources_uninstall(NSString *); sources_uninstall(t[1]); }
                     else if ([t[0] isEqualToString:@"methods"] && t.count > 1) cmd_methods(t[1], t.count > 2 ? t[2] : nil);
                     else if ([t[0] isEqualToString:@"ivars"] && t.count > 1) cmd_ivars(t[1], t.count > 2 ? t[2] : nil);
                     else if ([t[0] isEqualToString:@"classes"] && t.count > 1) cmd_classes(t[1]);

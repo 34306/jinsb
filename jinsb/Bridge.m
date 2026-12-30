@@ -17,6 +17,7 @@
 // that hook (Hook.m); everywhere else they go through the pump on SpringBoard's main queue.
 #include <sys/sysctl.h>
 #import "Bridge.h"
+#import "Script.h"
 #import <UIKit/UIKit.h>
 #import "Inject.h"
 #include "RLLocalClasses.h"
@@ -590,7 +591,7 @@ static id np_alloc(Class c) { static IMP imp; SEL s = sel_registerName("allocWit
 int rl_start(void) {
     if (!g_inj_ready) return -1; caches(); twins_load();
     static pthread_t t; pthread_create(&t, NULL, rl_hook_thread_main, NULL);
-    g_rl_ready = 1; rl_leftovers_clean(); rl_hooks_install_pending(); rl_tweaks_start(); return 0;
+    g_rl_ready = 1; rl_leftovers_clean(); rl_hooks_install_pending(); rl_tweaks_start(); script_start_all(); return 0;
 }
 
 // ---------------- helpers ----------------

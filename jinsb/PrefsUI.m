@@ -2,9 +2,11 @@
 //  tweaks that have some (Prefs.m).
 #import "Prefs.h"
 #import "Bridge.h"
+#import "Sources.h"
+#import "Script.h"
 
 // ---------------- one tweak's settings ----------------
-@interface TweakPrefsViewController : UITableViewController <UITextFieldDelegate>
+@interface TweakPrefsViewController () <UITextFieldDelegate>
 @property (nonatomic, copy) NSString *tweak;
 @end
 
@@ -75,25 +77,38 @@ static NSString *number_text(double v, double step) { return step >= 1 ? [NSStri
 @end
 
 // ---------------- the list of tweaks ----------------
-@implementation TweaksViewController { NSArray<NSString *> *_names; }
+// Two sections: the tweaks compiled into the app, and the ones installed from sources (Sources.m). A tweak of the
+// second kind is known by its package identifier; its row shows the package's name and icon.
+@implementation TweaksViewController { NSArray<NSString *> *_names; NSArray<NSDictionary *> *_installed; }
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title = @"Tweaks";
     NSMutableArray *a = [NSMutableArray array]; for (NSString *n in rl_tweak_names()) if (![n isEqualToString:@"selftest"]) [a addObject:n]; _names = a;
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(reload) name:SourcesChanged object:nil];
 }
-- (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; [self.tableView reloadData]; }
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 1; }
-- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return _names.count; }
+- (void)reload { _installed = sources_installed(); [self.tableView reloadData]; }
+- (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; [self reload]; }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return _installed.count ? 2 : 1; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return s ? _installed.count : _names.count; }
+- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s { return _installed.count ? (s ? @"From sources" : @"Built in") : nil; }
 - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
-    return @"A switch chooses what the next Inject starts; a tweak that is already running stays until this app ends. Settings apply at once.";
+    return s ? @"A tweak from a source starts and stops with its switch. Swipe a row to remove it."
+             : @"A switch chooses what the next Inject starts; a tweak that is already running stays until this app ends. Settings apply at once.";
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
-    NSString *name = _names[ip.row]; BOOL settings = prefs_schema(name).count > 0;
+    NSDictionary *package = ip.section ? _installed[ip.row] : nil; NSString *name = package ? package[@"id"] : _names[ip.row]; BOOL settings = prefs_schema(name).count > 0;
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
-    cell.textLabel.text = name; cell.detailTextLabel.text = settings ? @"Settings" : nil; cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
+    cell.textLabel.text = package ? (package[@"name"] ?: name) : name;
+    cell.detailTextLabel.text = package ? [NSString stringWithFormat:@"%@%@", package[@"version"] ?: @"", settings ? @" · Settings" : @""] : settings ? @"Settings" : nil; cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
     cell.selectionStyle = settings ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
+    if (package) { cell.imageView.image = [UIImage systemImageNamed:@"puzzlepiece.extension"]; __weak UITableViewCell *weak = cell; NSString *shown = cell.textLabel.text;
+        sources_icon(package, ^(UIImage *image) { UITableViewCell *c = weak; if (!image || ![c.textLabel.text isEqualToString:shown]) return;
+            UIGraphicsImageRenderer *r = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(32, 32)];
+            c.imageView.image = [r imageWithActions:^(UIGraphicsImageRendererContext *x) { [[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0, 0, 32, 32) cornerRadius:7] addClip]; [image drawInRect:CGRectMake(0, 0, 32, 32)]; }];
+            [c setNeedsLayout]; }); }
     UISwitch *sw = [UISwitch new]; sw.on = rl_tweak_on(name);
-    [sw addAction:[UIAction actionWithHandler:^(UIAction *a) { rl_tweak_set(name, ((UISwitch *)a.sender).on); }] forControlEvents:UIControlEventValueChanged];
+    [sw addAction:[UIAction actionWithHandler:^(UIAction *a) { BOOL on = ((UISwitch *)a.sender).on; rl_tweak_set(name, on);
+        if (package) dispatch_async(rl_tweak_queue(), ^{ script_set_active(name, on); }); }] forControlEvents:UIControlEventValueChanged];
     if (settings) {          // the switch, and a chevron beside it
         UIImageView *chevron = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"chevron.right" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightSemibold]]];
         chevron.tintColor = UIColor.tertiaryLabelColor;
@@ -103,7 +118,14 @@ static NSString *number_text(double v, double step) { return step >= 1 ? [NSStri
     return cell;
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
-    [tv deselectRowAtIndexPath:ip animated:YES]; NSString *name = _names[ip.row];
-    if (prefs_schema(name).count) [self.navigationController pushViewController:[[TweakPrefsViewController alloc] initWithTweak:name] animated:YES];
+    [tv deselectRowAtIndexPath:ip animated:YES]; NSString *name = ip.section ? _installed[ip.row][@"id"] : _names[ip.row];
+    if (!prefs_schema(name).count) return;
+    TweakPrefsViewController *page = [[TweakPrefsViewController alloc] initWithTweak:name]; if (ip.section) page.title = _installed[ip.row][@"name"] ?: name;
+    [self.navigationController pushViewController:page animated:YES];
+}
+- (BOOL)tableView:(UITableView *)tv canEditRowAtIndexPath:(NSIndexPath *)ip { return ip.section == 1; }
+- (UISwipeActionsConfiguration *)tableView:(UITableView *)tv trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)ip {
+    if (ip.section != 1) return nil; NSString *identifier = _installed[ip.row][@"id"];
+    return [UISwipeActionsConfiguration configurationWithActions:@[[UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive title:@"Remove" handler:^(UIContextualAction *a, UIView *v, void (^done)(BOOL)) { sources_uninstall(identifier); done(YES); }]]];
 }
 @end

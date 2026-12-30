@@ -3,6 +3,7 @@
 #import "SceneDelegate.h"
 #import "ViewController.h"
 #import "Prefs.h"
+#import "Sources.h"
 
 @interface SceneDelegate ()
 
@@ -20,9 +21,13 @@
     log.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Log" image:[UIImage systemImageNamed:@"text.alignleft"] tag:0];
     UINavigationController *tweaks = [[UINavigationController alloc] initWithRootViewController:[TweaksViewController new]];
     tweaks.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Tweaks" image:[UIImage systemImageNamed:@"slider.horizontal.3"] tag:1];
-    UITabBarController *tabs = [UITabBarController new]; tabs.viewControllers = @[log, tweaks];
+    UINavigationController *sources = [[UINavigationController alloc] initWithRootViewController:[SourcesViewController new]];
+    sources.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Sources" image:[UIImage systemImageNamed:@"shippingbox"] tag:2];
+    UITabBarController *tabs = [UITabBarController new]; tabs.viewControllers = @[log, tweaks, sources];
     if ([NSProcessInfo.processInfo.arguments containsObject:@"tab=tweaks"]) tabs.selectedIndex = 1;
+    if ([NSProcessInfo.processInfo.arguments containsObject:@"tab=sources"]) tabs.selectedIndex = 2;
     self.window.rootViewController = tabs;
+    [log.viewControllers.firstObject loadViewIfNeeded];      // the log's controller reads the launch arguments, whichever tab is in front
 }
 
 

@@ -6,6 +6,7 @@
 //  defaults as "pref.<tweak>.<key>"; a key without a stored value has the default of the list.
 #import "Prefs.h"
 #import "Bridge.h"
+#import "Sources.h"
 NSArray<NSString *> *jinsb_cylinder_options(void);     // Cylinder/CylinderDriver.m
 
 static NSDictionary *row(NSString *key, NSString *title, PrefKind kind, id def, NSDictionary *more) {
@@ -54,9 +55,10 @@ static NSDictionary<NSString *, NSArray<NSDictionary *> *> *Schema(void) {
     return schema;
 }
 
-NSArray<NSDictionary *> *prefs_schema(NSString *tweak) { return Schema()[tweak]; }
+// a tweak compiled into the app, else a tweak installed from a source (its package lists its settings)
+NSArray<NSDictionary *> *prefs_schema(NSString *tweak) { return !tweak ? nil : Schema()[tweak] ?: sources_prefs_schema(tweak); }
 static NSString *store_key(NSString *tweak, NSString *key) { return [NSString stringWithFormat:@"pref.%@.%@", tweak, key]; }
-static NSDictionary *find(NSString *tweak, NSString *key) { for (NSDictionary *r in Schema()[tweak]) if ([r[@"key"] isEqualToString:key]) return r; return nil; }
+static NSDictionary *find(NSString *tweak, NSString *key) { for (NSDictionary *r in prefs_schema(tweak)) if ([r[@"key"] isEqualToString:key]) return r; return nil; }
 
 id prefs_get(NSString *tweak, NSString *key) {
     if (!tweak || !key) return nil;
@@ -89,7 +91,7 @@ void prefs_set(NSString *tweak, NSString *key, id value) {
     notify(tweak);
 }
 void prefs_reset(NSString *tweak) {
-    for (NSDictionary *r in Schema()[tweak]) if ([r[@"key"] length]) [NSUserDefaults.standardUserDefaults removeObjectForKey:store_key(tweak, r[@"key"])];
+    for (NSDictionary *r in prefs_schema(tweak)) if ([r[@"key"] length]) [NSUserDefaults.standardUserDefaults removeObjectForKey:store_key(tweak, r[@"key"])];
     notify(tweak);
 }
 

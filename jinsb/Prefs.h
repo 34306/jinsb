@@ -19,3 +19,6 @@ void rl_pref_changed(const char *tweak, void (^handler)(void));   // runs on the
 
 @interface TweaksViewController : UITableViewController      // the "Tweaks" tab
 @end
+@interface TweakPrefsViewController : UITableViewController   // one tweak's settings
+- (instancetype)initWithTweak:(NSString *)tweak;
+@end
