@@ -540,10 +540,11 @@ static int bootstrap_main(void) {
             if (g_target && ++hops > 64) break;
             // active bits: 0x07 = active, ipc_active, started. A thread of an ordinary app may also carry 0x08 (fixed
             // scheduling parameters: its main thread) and 0x40 (parked while the app is suspended).
-            // SpringBoard: such a thread goes away by itself once SpringBoard has settled after a respring, so the walk
-            // waits for that, 40 s. One was seen to stay longer (iPhone14,7 with 27.0.1: flags 0x0f on the second
-            // thread for more than 30 s); after the 40 s it is stepped over like in an app, at most four of them.
-            if (((*(uint32_t *)(m - 8) >> 24) & (g_target ? 0xB7 : 0xFF)) != 0x07) { stop = *(uint32_t *)(m - 8); if (!g_target && (attempt < 20 || ++hops > 4)) break;
+            // SpringBoard: right after a respring such a thread goes away by itself within seconds, so the walk first
+            // waits, 8 s. On A15 - A17 phones one stays for good as SpringBoard's second thread (flags 0x0f; seen on
+            // iPhone14,7, a 13 Pro Max and, after an earlier injection of the same boot, on a 15 Pro Max): after
+            // the 8 s it is stepped over like in an app, at most four of them.
+            if (((*(uint32_t *)(m - 8) >> 24) & (g_target ? 0xB7 : 0xFF)) != 0x07) { stop = *(uint32_t *)(m - 8); if (!g_target && (attempt < 4 || ++hops > 4)) break;
                 th = *(uint64_t *)(tw[nth] + (O->i_th_tro - 0x10 - LO)); continue; }        // an app: workqueue threads are skipped
             if (g_target) { uint64_t tr[8] = {0}, trp = *(uint64_t *)(tw[nth] + (O->i_th_tro - LO)); int mine = 0;      // the thread must belong to the target
                 if (!kp_ok(trp) || kr(trp, tr, 0x40)) return -1; for (int j = 1; j < 8; j++) if (((tr[j] ^ SBT) & 0xffffffffffull) == 0) mine = 1;
@@ -551,7 +552,7 @@ static int bootstrap_main(void) {
             ths[nth] = th; tros[nth] = *(uint64_t *)(tw[nth] + (O->i_th_tro - LO)); th = *(uint64_t *)(tw[nth] + (O->i_th_tro - 0x10 - LO)); nth++;
         }
         if (nth >= (g_target ? 2 : 3)) break;
-        if (!g_target && attempt == 0) L(@"[INJ] SpringBoard is still settling (after a respring this takes up to a minute): waiting, please keep the app open");
+        if (!g_target && attempt == 0) L(@"[INJ] a thread of another kind stands among SpringBoard's first ones: waiting a few seconds for it to go, please keep the app open");
         if (g_target || attempt % 5 == 4) L(@"[INJ] SpringBoard thread list: %d regular thread(s), then one with flags word 0x%08x - waiting (%d)", nth, stop, attempt + 1);
         if (attempt < (g_target ? 2 : 30)) sleep(2);
     }
