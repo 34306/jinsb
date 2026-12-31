@@ -61,6 +61,9 @@ static BOOL nhIsDuo(void) {
 
 @interface STUIStatusBarStringView : UILabel
 @end
+@interface STUIStatusBar : UIView
+- (id)styleAttributes;
+@end
 
 #define NH_TAG      0x4E4855        // of a box, to find one that an earlier run left behind
 #define NH_ROW_W    46.0            // width of "↑ 999 MB/s": the arrow's column (7) and the value
@@ -391,7 +394,7 @@ static void nhNoteStringView(UILabel *view, id attributes) {
 // ================= the classic form: one line at the top of the screen (nethudtweak) =================
 // A plain window over everything with one UILabel. The label has no backdrop layer and is drawn once; its colour is
 // the legible status bar colour the system computes for whatever is behind the top of the screen
-// (-[STUIStatusBarStringView applyStyleAttributes:], attribute "textColor").
+// (-[STUIStatusBar styleAttributes], attribute "textColor").
 static CGFloat kFontSize = 9.0;
 static CGFloat kTopOffset = 2.0;                // distance from the very top of the screen
 static UIWindow *nhWindow;
@@ -433,16 +436,51 @@ static void nhClassicSetColor(UIColor *c) {
     if (nhLine) nhLine.textColor = c;
 }
 
-%group NHClassic
-%hook STUIStatusBarStringView
+// There are several status bars: the home screen's (status bar window), one on the page of every app (switcher
+// window), the lock screen's. While an app is in front the home screen's twin is still there with its own colour,
+// hidden through a view above it. The line follows the one that is visible in the middle of the screen, where the
+// line is. The colour comes from the bar and not from one of its labels: the lock screen's can have none.
+@interface NHBar : NSObject
+@property (nonatomic, strong) STUIStatusBar *view;
+@property (nonatomic, assign) int windowless;               // checks in a row that found the bar outside any window
+@end
+@implementation NHBar
+@end
+static NSMutableArray<NHBar *> *nhBars;
 
-- (void)applyStyleAttributes:(id)attributes {
+static void nhClassicNote(STUIStatusBar *view) {
+    if (!nhBars) nhBars = [NSMutableArray new];
+    for (NHBar *b in nhBars) if (b.view == view) return;
+    NHBar *b = [NHBar new]; b.view = view; [nhBars addObject:b];
+}
+
+static BOOL nhClassicOnScreen(UIView *bar, UIWindow *window) {
+    for (UIView *v = bar; v; v = v.superview) if (v.hidden || v.alpha < 0.01) return NO;
+    CGRect f = [bar convertRect:bar.bounds toView:nil]; CGFloat middle = CGRectGetMidX(window.bounds);
+    return CGRectGetMinX(f) <= middle && middle < CGRectGetMaxX(f);
+}
+
+// Asked at every style change and every second: a page that comes to the front was styled before it was visible.
+static void nhClassicSyncColor(void) {
+    STUIStatusBar *best = nil; CGFloat level = 0;
+    for (NHBar *b in [nhBars copy]) {
+        @try {
+            UIWindow *window = b.view.window;
+            if (!window) { if (++b.windowless >= 60) [nhBars removeObjectIdenticalTo:b]; continue; }      // (taken apart)
+            b.windowless = 0;
+            if (best && window.windowLevel <= level) continue;
+            if (nhClassicOnScreen(b.view, window)) { best = b.view; level = window.windowLevel; }
+        } @catch (__unused NSException *e) {}
+    }
+    if (best) nhClassicSetColor([[best styleAttributes] valueForKey:@"textColor"]);
+}
+
+%group NHClassic
+%hook STUIStatusBar
+
+- (void)setStyleAttributes:(id)attributes {
     %orig;
-    @try {
-        static CFAbsoluteTime last;              // style updates come in bursts; the colour of one is the colour of all
-        CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
-        if (attributes && now - last > 0.2) { last = now; nhClassicSetColor([attributes valueForKey:@"textColor"]); }
-    } @catch (__unused NSException *e) {}
+    @try { nhClassicNote(self); nhClassicSyncColor(); } @catch (__unused NSException *e) {}
 }
 
 %end
@@ -458,6 +496,7 @@ static void nhClassicTick(void) {
         BOOL changed = ![text isEqualToString:nhLineText];
         if (changed) { nhLineText = text; nhLine.text = text; }
         nhClassicLayout(changed);
+        nhClassicSyncColor();
     } @catch (__unused NSException *e) {}
 }
 
@@ -546,6 +585,10 @@ extern NSArray *rl_find_views(const char *class_name);      // jinsb: the views 
         %init(NHClassic);
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
             @try { nhClassicSetup(); } @catch (NSException *e) { NSLog(@"[NetHUD] classic form failed: %@", e); return; }
+#ifdef RL_TWEAK_H
+            // the status bars are already on screen: do not wait for their next style update
+            @try { for (STUIStatusBar *view in rl_find_views("STUIStatusBar")) nhClassicNote(view); nhClassicSyncColor(); } @catch (__unused NSException *e) {}
+#endif
             nhTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
             dispatch_source_set_timer(nhTimer, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), NSEC_PER_SEC, NSEC_PER_SEC / 10);
             dispatch_source_set_event_handler(nhTimer, ^{ nhClassicTick(); });

@@ -109,14 +109,26 @@ static BOOL isClock(NSString *text) {
     return [re numberOfMatchesInString:text options:0 range:NSMakeRange(0, text.length)] > 0;
 }
 
+// A clock that already shows the two lines but is not in trackedTimeViews: an earlier run of this tweak wrote them
+// (jinsb was started again without a respring).
+static BOOL isOwnString(STUIStatusBarStringView *view) {
+    return view.numberOfLines == 2 && [view.text containsString:@"\n"];
+}
+
 %group TimeDisplay
 
 %hook STUIStatusBarStringView
 
+// The system's version sets one font on the whole label (the date would become as large as the time) and then the
+// legible colour. The clock takes only the colour, and gets its two-line string anew.
 - (void)applyStyleAttributes:(id)arg1 {
-    if (![trackedTimeViews containsObject:self] && !isClock(self.text)) {
+    if (![trackedTimeViews containsObject:self] && !isClock(self.text) && !isOwnString(self)) {
         %orig;
+        return;
     }
+    UIColor *color = [arg1 valueForKey:@"textColor"];
+    if (color) self.textColor = color;
+    applyTimeString(self);
 }
 
 - (void)setText:(NSString *)text {
@@ -141,9 +153,7 @@ static BOOL isClock(NSString *text) {
 
 - (void)didMoveToWindow {
     %orig;
-    if (self.window && self.numberOfLines == 2) {
-        self.attributedText = buildTimeString();
-    }
+    if (self.window && ([trackedTimeViews containsObject:self] || isOwnString(self))) applyTimeString(self);
 }
 
 %end
