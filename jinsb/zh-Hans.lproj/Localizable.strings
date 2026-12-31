@@ -144,3 +144,6 @@
 "The injection failed. Open jinsb to see the log." = "注入失败。请打开 jinsb 查看日志。";
 "iOS does not let jinsb run in the background. Open jinsb instead." = "iOS 不允许 jinsb 在后台运行。请直接打开 jinsb。";
 "Starts the tweaks without opening jinsb." = "无需打开 jinsb 即可启动插件。";
+"SpringBoard crashed" = "SpringBoard 崩溃了";
+"It happened while %@ was calling “%@”. That tweak may be the cause." = "崩溃发生在“%@”调用“%@”时。原因可能是这个插件。";
+"Turn off this tweak" = "关闭此插件";
