@@ -14,6 +14,7 @@ uint64_t rl_c(const char *function, int count, ...);       // a C function calle
 
 @interface NSObject (ClipLogSystem)
 - (id)systemUIScenesCoordinator; - (id)inputUISceneController; - (id)systemGestureManager; - (UIWindow *)windowForSystemGestures; - (id)displayIdentity;
++ (id)sharedInstance; - (void)addGestureRecognizer:(UIGestureRecognizer *)g toDisplayWithIdentity:(id)display;
 - (BOOL)pointInScreenFixedCoordinateSpace:(CGPoint)point isInsideKeyboardContentOnDisplay:(id)display;
 @end
 
@@ -120,6 +121,8 @@ static void clPick(NSDictionary *e) {
     clSeen = pb.changeCount;
 }
 
+static NSMutableArray<UISwipeGestureRecognizer *> *clSwipes;      // one per display: the iPhone Duo has two
+
 @implementation CLPanel
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
@@ -137,10 +140,11 @@ static void clPick(NSDictionary *e) {
 - (void)cl_close:(id)sender { clClose(); }
 - (void)cl_keyboard:(UISwipeGestureRecognizer *)g {        // an upward swipe anywhere: only one that began on the keyboard counts
     @try {
-        UIWindow *w = (UIWindow *)g.view; UIScreen *screen = w.windowScene.screen; CGPoint p = [w convertPoint:[g locationInView:w] toCoordinateSpace:screen.fixedCoordinateSpace];
+        NSUInteger i = [clSwipes indexOfObjectIdenticalTo:g]; NSArray *screens = [UIScreen screens]; UIScreen *screen = i < screens.count ? screens[i] : [UIScreen mainScreen];
+        UIView *v = g.view; CGPoint p = [v convertPoint:[g locationInView:v] toCoordinateSpace:screen.fixedCoordinateSpace];
         id keyboard = [[[UIApplication sharedApplication] systemUIScenesCoordinator] inputUISceneController];
         BOOL on = [keyboard pointInScreenFixedCoordinateSpace:p isInsideKeyboardContentOnDisplay:[screen displayIdentity]];
-        if (on || clOpen) { NSLog(@"[ClipLog] swipe from %.0f,%.0f: %@", p.x, p.y, on ? @"keyboard" : @"panel open"); if (on && !clOpen) clShow(); }
+        NSLog(@"[ClipLog] swipe from %.0f,%.0f: %@", p.x, p.y, on ? @"keyboard" : @"elsewhere"); if (on && !clOpen) clShow();
     } @catch (NSException *e) { NSLog(@"[ClipLog] keyboard swipe: %@", e); }
 }
 - (void)cl_swiped:(id)sender { @try { clShow(); } @catch (NSException *e) { NSLog(@"[ClipLog] panel: %@", e); } }
@@ -173,20 +177,22 @@ static void clPick(NSDictionary *e) {
 @end
 
 // ---- what opens it ----
-static UISwipeGestureRecognizer *clSwipe;
 static void clPlaceSwipe(void) {
     @try {
-        BOOL want = rl_pref_choice(CL, "open") == 0; if (!want) { clSwipe.enabled = NO; return; }
-        UIWindow *w = [[clScene() systemGestureManager] windowForSystemGestures]; if (!w) { NSLog(@"[ClipLog] no window for system gestures"); return; }
+        BOOL want = rl_pref_choice(CL, "open") == 0; if (!want) { for (UISwipeGestureRecognizer *g in clSwipes) g.enabled = NO; return; }
         if (!clPanel) { clShow(); clOpen = NO; clWindow.hidden = YES; }                                  // (makes the panel: it is the gesture's target)
-        if (!clSwipe) {
-            clSwipe = [[UISwipeGestureRecognizer alloc] initWithTarget:clPanel action:@selector(cl_keyboard:)]; clSwipe.direction = UISwipeGestureRecognizerDirectionUp;
-            clSwipe.cancelsTouchesInView = NO; clSwipe.delaysTouchesEnded = NO;                              // the app below keeps its touches
-            [clSwipe setValue:@110.0 forKey:@"minimumPrimaryMovement"]; [clSwipe setValue:@90.0 forKey:@"maximumSecondaryMovement"]; [clSwipe setValue:@0.8 forKey:@"maximumDuration"];     // long: typing does not do it
-            rl_when_app_gone(clSwipe, @selector(setEnabled:), NO);
+        if (!clPanel) { NSLog(@"[ClipLog] no panel yet"); return; }
+        if (!clSwipes) {
+            clSwipes = [NSMutableArray array]; id manager = [objc_getClass("_UISystemGestureManager") sharedInstance];
+            for (UIScreen *screen in [UIScreen screens]) {
+                UISwipeGestureRecognizer *g = [[UISwipeGestureRecognizer alloc] initWithTarget:clPanel action:@selector(cl_keyboard:)]; g.direction = UISwipeGestureRecognizerDirectionUp;
+                g.cancelsTouchesInView = NO; g.delaysTouchesEnded = NO;                                      // the app below keeps its touches
+                [g setValue:@110.0 forKey:@"minimumPrimaryMovement"]; [g setValue:@90.0 forKey:@"maximumSecondaryMovement"]; [g setValue:@0.8 forKey:@"maximumDuration"];     // long: typing does not do it
+                [manager addGestureRecognizer:g toDisplayWithIdentity:[screen displayIdentity]]; rl_when_app_gone(g, @selector(setEnabled:), NO); [clSwipes addObject:g];
+            }
         }
-        if (clSwipe.view != w) [w addGestureRecognizer:clSwipe];
-        clSwipe.enabled = YES; NSLog(@"[ClipLog] swipe up on the keyboard is on");
+        for (UISwipeGestureRecognizer *g in clSwipes) g.enabled = YES;
+        NSLog(@"[ClipLog] swipe up on the keyboard is on (%lu displays)", (unsigned long)clSwipes.count);
     } @catch (NSException *e) { NSLog(@"[ClipLog] keyboard swipe: %@", e); }
 }
 static void clPlaceStrip(void) {
