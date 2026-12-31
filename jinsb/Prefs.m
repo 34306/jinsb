@@ -47,6 +47,12 @@ static NSDictionary<NSString *, NSArray<NSDictionary *> *> *Schema(void) {
             SL(@"reachTimeout", @"Return after (s)", 8, 3, 30, 1),
             NOTE(@"The dock moves; the clock, the status items and the Dynamic Island stay where they are.\nReachability is for the cover display and moves the screen as iOS 27.3 does (152 pt sideways at 84 % size). Tap twice on the left or right edge of the screen: the screen goes to that side. Tap the black part, or the edge twice again, to return. The edge takes the touches that begin on it, so keep it narrow."),
         ],
+        @"Atria": @[
+            SW(@"hideLabels", @"Hide icon names on the home screen", YES),
+            SW(@"hideLabelsFolders", @"Hide icon names in folders", YES),
+            SW(@"hideLabelsAppLibrary", @"Hide icon names in the App Library", YES),
+            NOTE(@"These three take effect at the next injection. Everything else is set in Atria's own editor on the home screen."),
+        ],
         @"Cylinder": @[
             row(@"effect", @"Effect", PrefChoice, @"Cube", @{ @"options": jinsb_cylinder_options() }),
             NOTE(@"Swipe between home screen pages. The effect is recorded for your icon layout and recorded again when the layout changes; it stays until a respring. Effects by the authors of Cylinder and Cylinder Reborn."),

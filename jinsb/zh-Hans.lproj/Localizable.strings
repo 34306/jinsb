@@ -105,3 +105,7 @@
 "Tap Inject first: SpringBoard starts the cleanup." = "请先点击注入：清理由 SpringBoard 启动。";
 "This iOS version has no such cleanup." = "此 iOS 版本没有这项清理功能。";
 "iOS deletes the files that earlier injections left in System Data. This can take several minutes." = "iOS 会删除之前注入时留在“系统数据”中的文件，可能需要几分钟。";
+"Hide icon names on the home screen" = "隐藏主屏幕图标名称";
+"Hide icon names in folders" = "隐藏文件夹内的图标名称";
+"Hide icon names in the App Library" = "隐藏 App 资源库的图标名称";
+"These three take effect at the next injection. Everything else is set in Atria's own editor on the home screen." = "以上三项在下次注入时生效。其他设置在主屏幕上的 Atria 编辑器中调整。";
