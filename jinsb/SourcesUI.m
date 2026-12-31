@@ -66,6 +66,18 @@ static void show_error(UIViewController *from, NSString *title, NSString *messag
     [a addAction:[UIAlertAction actionWithTitle:T(@"OK") style:UIAlertActionStyleCancel handler:nil]]; [from presentViewController:a animated:YES completion:nil];
 }
 
+UIContextMenuConfiguration *source_menu(NSString *url, UIViewController *from, UIView *row) {
+    if (![url isKindOfClass:NSString.class] || ![url hasPrefix:@"http"]) return nil; __weak UIViewController *me = from; __weak UIView *at = row;
+    NSMutableArray *all = [NSMutableArray array]; for (NSDictionary *s in sources_all()) if (![s[@"url"] isEqualToString:kDefaultSourceURL]) [all addObject:s[@"url"]];
+    NSMutableArray *items = [NSMutableArray array];
+    [items addObject:[UIAction actionWithTitle:T(@"Copy Source Address") image:[UIImage systemImageNamed:@"doc.on.doc"] identifier:nil handler:^(UIAction *a) { UIPasteboard.generalPasteboard.string = url; }]];
+    if (all.count > 1 && [from isKindOfClass:SourcesViewController.class]) [items addObject:[UIAction actionWithTitle:T(@"Copy All Addresses") image:[UIImage systemImageNamed:@"list.bullet"] identifier:nil handler:^(UIAction *a) { UIPasteboard.generalPasteboard.string = [all componentsJoinedByString:@"\n"]; }]];
+    [items addObject:[UIAction actionWithTitle:T(@"Share…") image:[UIImage systemImageNamed:@"square.and.arrow.up"] identifier:nil handler:^(UIAction *a) {
+        UIActivityViewController *share = [[UIActivityViewController alloc] initWithActivityItems:@[url] applicationActivities:nil]; UIView *v = at ?: me.view; share.popoverPresentationController.sourceView = v; share.popoverPresentationController.sourceRect = v.bounds;
+        [me presentViewController:share animated:YES completion:nil]; }]];
+    return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:^UIMenu *(NSArray *suggested) { return [UIMenu menuWithTitle:url children:items]; }];
+}
+
 // The row of a package, in its source and among the updates.
 static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *from) {
     cell.title.text = p[@"name"]; cell.line1.text = [NSString stringWithFormat:@"%@ · %@", [p[@"author"] isKindOfClass:NSString.class] ? p[@"author"] : p[@"id"], p[@"version"]];
@@ -102,8 +114,13 @@ static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *fr
     if ([p[@"section"] isKindOfClass:NSString.class]) [a addObject:@[T(@"Section"), p[@"section"]]];
     if ([p[@"only"] isEqual:@"duo"]) [a addObject:@[T(@"Made for"), @"iPhone Duo"]]; else if ([p[@"only"] isEqual:@"bar"]) [a addObject:@[T(@"Made for"), T(@"every device except iPhone Duo")]];
     [a addObject:@[T(@"Identifier"), p[@"id"] ?: @""]];
-    for (NSDictionary *s in sources_all()) if ([s[@"url"] isEqualToString:p[@"source"]]) [a addObject:@[T(@"Source"), s[@"name"] ?: @""]];
+    NSString *from = nil; for (NSDictionary *s in sources_all()) if ([s[@"url"] isEqual:p[@"source"]]) from = s[@"name"];
+    if (!from && [p[@"source"] isKindOfClass:NSString.class]) from = p[@"source"];         // (that source was removed)
+    if (from) [a addObject:@[T(@"Source"), from]];
     return a;
+}
+- (UIContextMenuConfiguration *)tableView:(UITableView *)tv contextMenuConfigurationForRowAtIndexPath:(NSIndexPath *)ip point:(CGPoint)point {
+    return ip.section == 0 || (ip.section == 2 && [[self facts][ip.row][0] isEqual:T(@"Source")]) ? source_menu(_package[@"source"], self, [tv cellForRowAtIndexPath:ip]) : nil;
 }
 - (BOOL)installed { return sources_installed_package(_package[@"id"]) != nil; }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 4; }
@@ -228,7 +245,7 @@ static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *fr
 - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
     if ([self isUpdates:s]) { if (!_waiting.count) return nil; NSMutableArray *names = [NSMutableArray array]; for (NSString *i in _waiting) [names addObject:sources_installed_package(i)[@"name"] ?: i];
         return [NSString stringWithFormat:T(@"Updated, but the old version is still running: %@. Close jinsb, open it again and tap Inject."), [names componentsJoinedByString:@", "]]; }
-    return T(@"Pull down to check the sources again. Swipe a source to remove it; its installed tweaks stay."); }
+    return T(@"Pull down to check the sources again. Swipe a source to remove it; its installed tweaks stay. Touch and hold one to copy its address."); }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
     if ([self isUpdates:ip.section]) {
         if (ip.row < (NSInteger)_updates.count) { SourceCell *cell = [tv dequeueReusableCellWithIdentifier:@"u" forIndexPath:ip]; show_package(cell, _updates[ip.row], self); if (_updating) cell.button.enabled = NO; return cell; }
@@ -244,6 +261,9 @@ static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *fr
     [tv deselectRowAtIndexPath:ip animated:YES];
     if ([self isUpdates:ip.section]) { if (ip.row < (NSInteger)_updates.count) [self.navigationController pushViewController:[[PackageViewController alloc] initWithPackage:_updates[ip.row]] animated:YES]; else [self updateAll]; return; }
     [self.navigationController pushViewController:[[PackagesViewController alloc] initWithURL:_sources[ip.row][@"url"]] animated:YES];
+}
+- (UIContextMenuConfiguration *)tableView:(UITableView *)tv contextMenuConfigurationForRowAtIndexPath:(NSIndexPath *)ip point:(CGPoint)point {
+    return [self isUpdates:ip.section] ? nil : source_menu(_sources[ip.row][@"url"], self, [tv cellForRowAtIndexPath:ip]);
 }
 - (BOOL)tableView:(UITableView *)tv canEditRowAtIndexPath:(NSIndexPath *)ip { return ![self isUpdates:ip.section] && ![_sources[ip.row][@"url"] isEqualToString:kDefaultSourceURL]; }
 - (UISwipeActionsConfiguration *)tableView:(UITableView *)tv trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)ip {

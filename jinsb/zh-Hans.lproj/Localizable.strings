@@ -54,7 +54,10 @@
 "Add" = "添加";
 "Not added" = "未添加";
 "Cancel" = "取消";
-"Pull down to check the sources again. Swipe a source to remove it; its installed tweaks stay." = "下拉可刷新源。左滑可移除源，已安装的插件会保留。";
+"Pull down to check the sources again. Swipe a source to remove it; its installed tweaks stay. Touch and hold one to copy its address." = "下拉可刷新源。左滑可移除源，已安装的插件会保留。长按某个源可拷贝其地址。";
+"Copy Source Address" = "拷贝源地址";
+"Copy All Addresses" = "拷贝所有地址";
+"Share…" = "分享…";
 "Not usable: %@" = "无法使用：%@";
 "not a jinsb source (Cydia and Sileo repos do not work here)" = "不是 jinsb 源（Cydia 和 Sileo 源不适用）";
 "%lu tweak" = "%lu 个插件";

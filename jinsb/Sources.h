@@ -31,5 +31,8 @@ NSComparisonResult sources_compare_versions(NSString *a, NSString *b);
 void sources_icon(NSDictionary *item, void (^done)(UIImage *image));           // of a source or a package; on the main queue
 NSArray<NSDictionary *> *sources_prefs_schema(NSString *identifier);            // rows as Prefs.h wants them
 
+// The menu of a row (touch and hold): copy or share the address of a source. nil for the source inside the app.
+UIContextMenuConfiguration *source_menu(NSString *url, UIViewController *from, UIView *row);
+
 @interface SourcesViewController : UITableViewController      // the "Sources" tab
 @end
