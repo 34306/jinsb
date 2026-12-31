@@ -1,126 +1,24 @@
 {
   "name": "xAHBx NeoFreeBird",
-  "description": "NeoFreeBird-inspired feature port for the official X app, adapted for jinsb v2.",
+  "description": "Lightweight NeoFreeBird promoted-post filter for the official X app.",
   "packages": [
     {
       "id": "com.xahbx.neofreebird",
       "name": "NeoFreeBird Features",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "author": "xAHBx; adapted from NeoFreeBird (GPL-3.0)",
       "section": "Apps",
       "app": "com.atebits.Tweetie2",
-      "description": "Expanded NeoFreeBird feature port for the official X app.",
+      "description": "Lightweight NeoFreeBird promoted-post filter for the official X app.",
       "prefs": [
         {
           "key": "hide_promoted",
-          "title": "Hide promoted content",
+          "title": "Hide promoted posts",
           "kind": "switch",
           "default": true
-        },
-        {
-          "key": "hide_premium_upsells",
-          "title": "Hide Premium upsells",
-          "kind": "switch",
-          "default": true
-        },
-        {
-          "key": "hide_grok_create",
-          "title": "Hide Grok creation buttons",
-          "kind": "switch",
-          "default": false
-        },
-        {
-          "key": "hide_blue_verified",
-          "title": "Hide blue verification badges",
-          "kind": "switch",
-          "default": false
-        },
-        {
-          "key": "no_history",
-          "title": "Disable recent search history",
-          "kind": "switch",
-          "default": false
-        },
-        {
-          "key": "hide_trends",
-          "title": "Hide Explore trends",
-          "kind": "switch",
-          "default": false
-        },
-        {
-          "key": "hide_who_to_follow",
-          "title": "Hide Who to follow",
-          "kind": "switch",
-          "default": false
-        },
-        {
-          "key": "restore_follow_button",
-          "title": "Restore normal Follow button",
-          "kind": "switch",
-          "default": false
-        },
-        {
-          "key": "hide_follow_button",
-          "title": "Hide Follow buttons on posts",
-          "kind": "switch",
-          "default": false
-        },
-        {
-          "key": "hide_message_button",
-          "title": "Hide Message buttons on posts",
-          "kind": "switch",
-          "default": false
-        },
-        {
-          "key": "hide_view_count",
-          "title": "Hide view counts",
-          "kind": "switch",
-          "default": false
-        },
-        {
-          "key": "hide_spaces",
-          "title": "Hide Spaces bar",
-          "kind": "switch",
-          "default": false
-        },
-        {
-          "key": "hide_timeline_prompts",
-          "title": "Hide timeline refresh prompts",
-          "kind": "switch",
-          "default": false
-        },
-        {
-          "key": "hide_tweet_button",
-          "title": "Hide floating compose button",
-          "kind": "switch",
-          "default": false
-        },
-        {
-          "key": "hide_made_on_x",
-          "title": "Hide Made on X label",
-          "kind": "switch",
-          "default": false
-        },
-        {
-          "key": "hide_grok_analyze",
-          "title": "Hide Grok analysis buttons",
-          "kind": "switch",
-          "default": false
-        },
-        {
-          "key": "disable_auto_translate",
-          "title": "Disable automatic translations",
-          "kind": "switch",
-          "default": false
-        },
-        {
-          "key": "disable_media_carousel",
-          "title": "Disable media carousel",
-          "kind": "switch",
-          "default": false
         }
       ],
-      "script": "// NeoFreeBird feature port for jinsb v2.\n// Adapted from NeoFreeBird/app (GPL-3.0). Not the original NFB binary.\n// Targets the App Store X app. Class/selector names are sourced from NFB v7\n// and may change between X releases.\n\nconst premiumUpsellKeys = [\n  \"ios_profile_analytics_upsell_enabled\",\n  \"ios_profile_analytics_upsell_possible_enabled\",\n  \"ios_profile_upgrade_upsell_enabled\",\n  \"ios_profile_upgrade_upsell_swapper_enabled\",\n  \"ios_profile_visitor_upsell_enabled\",\n  \"subscriptions_upsells_get_verified_profile\",\n  \"subscriptions_upsells_reply_boost_enabled\",\n  \"subscriptions_upsells_reply_boost_popup_enabled\",\n  \"subscriptions_upsells_post_analytics_enabled\",\n  \"subscriptions_upsells_creator_support_post_conversation_enabled\",\n  \"longform_notetweets_composer_upsell_enabled\",\n  \"longform_notetweets_composer_auto_upsell_enabled\",\n  \"subscriptions_cta_on_replies_enabled\",\n  \"super_follow_upsell_sticky_button_enabled\",\n  \"subscriptions_new_paywall_enabled\",\n  \"subscriptions_offers_promotional_enabled\",\n  \"subscriptions_gifting_premium_enabled\",\n  \"subscriptions_gifting_premium_intro_copy_enabled\",\n  \"subscriptions_ios_download_to_offline_upsell_enabled\",\n  \"ios_notifications_blue_verified_introductory_offer_visible\",\n  \"ios_notifications_blue_verified_introductory_offer_prefix_visible\",\n  \"dash_items_download_grok_enabled\"\n];\n\nconst grokCreateKeys = [\n  \"ios_composer_grok_button_enabled\",\n  \"grok_imagine_composer_enabled\",\n  \"grok_composer_imagine_is_enabled\",\n  \"grok_composer_attachment_imagine_menu_is_enabled\",\n  \"grok_timeline_preview_imagine_menu_is_enabled\",\n  \"grok_timeline_video_imagine_menu_is_enabled\",\n  \"grok_timeline_slideshow_imagine_menu_is_enabled\",\n  \"grok_ios_edit_photo_post_button_enabled\",\n  \"grok_ios_imagine_cta_focal_enabled\",\n  \"grok_ios_imagine_cta_reply_enabled\",\n  \"grok_ios_imagine_cta_timeline_enabled\",\n  \"grok_ios_imagine_cta_profile_enabled\",\n  \"grok_immersive_create_own_button_enabled\"\n];\n\nconst adKeys = [\n  \"ssp_ads_spotlight\",\n  \"ssp_ads_spotlight_client_only_integration\",\n  \"ssp_ads_spotlight_client_only_integration_preload\",\n  \"ssp_ads_home_enabled\",\n  \"ssp_ads_home_client_only_integration\",\n  \"ssp_ads_profile\",\n  \"ssp_ads_profile_client_only_integration_enabled\",\n  \"ssp_ads_immersive\",\n  \"ssp_ads_immersive_client_only_integration\",\n  \"ssp_ads_tweet_details\",\n  \"ssp_ads_tweet_details_client_only_integration\"\n];\n\nfunction isIn(list, key) { return list.indexOf(String(key)) !== -1; }\nfunction switchValue(key) {\n  if (pref(\"hide_premium_upsells\") && isIn(premiumUpsellKeys, key)) return false;\n  if (pref(\"hide_grok_create\") && isIn(grokCreateKeys, key)) return false;\n  if (pref(\"hide_promoted\") && isIn(adKeys, key)) return false;\n  if (pref(\"hide_grok_analyze\") && (\n    key === \"grok_ios_author_view_analyze_button_via_backend_enabled\" ||\n    key === \"ios_ui_inline_actions_grok_replaces_view_count_enabled\" ||\n    key === \"grok_ios_profile_summary_enabled\"\n  )) return false;\n  if (pref(\"disable_auto_translate\") && String(key).indexOf(\"grok_translations_\") === 0 &&\n      String(key).indexOf(\"_auto_translation_is_enabled\") !== -1) return false;\n  if (pref(\"disable_media_carousel\") && (\n    key === \"ios_ui_multi_media_carousel_avatar_avoidance_enabled\" ||\n    key === \"ios_ui_multi_media_carousel_enabled\" ||\n    key === \"ios_ui_quote_tweet_multi_media_carousel_enabled\"\n  )) return false;\n  return null;\n}\n\nfunction installSwitchHooks(className) {\n  for (const selector of [\"boolForKey:\", \"unsafePeekBoolForKey:\"]) {\n    hook(className, selector, (self, orig, key) => {\n      const value = switchValue(key);\n      return value === null ? orig(key) : value;\n    });\n  }\n  for (const selector of [\"integerForKey:\", \"unsafePeekIntegerForKey:\"]) {\n    hook(className, selector, (self, orig, key) => {\n      const value = switchValue(key);\n      return value === null ? orig(key) : (value ? 1 : 0);\n    });\n  }\n  hook(className, \"numberForKey:\", (self, orig, key) => {\n    const value = switchValue(key);\n    return value === null ? orig(key) : (value ? 1 : 0);\n  });\n  hook(className, \"rawValueForKey:\", (self, orig, key) => {\n    const value = switchValue(key);\n    return value === null ? orig(key) : (value ? 1 : 0);\n  });\n}\n\ninstallSwitchHooks(\"TFSFeatureSwitches\");\ninstallSwitchHooks(\"TFSInstrumentedFeatureSwitches\");\n\n// NFB promoted-content filtering. Keep the same lightweight item classification\n// and controller hooks used by jinsb's XLite reference implementation.\nconst nfbAdKinds = {};\nfunction nfbIsAd(item) {\n  try {\n    const name = String(item.class());\n    const kind = nfbAdKinds[name] || (nfbAdKinds[name] =\n      name.indexOf(\"GoogleNativeAd\") !== -1 ? \"ad\" :\n      item.respondsToSelector_(\"isPromoted\") ? \"post\" :\n      item.respondsToSelector_(\"scribeItem\") ? \"other\" : \"none\");\n    if (kind === \"ad\") return true;\n    if (kind === \"post\") return !!item.isPromoted();\n    if (kind === \"none\") return false;\n    const info = item.scribeItem();\n    return !!(info && (info.promoted_id ||\n      (info.objectForKey_ && info.objectForKey_(\"promoted_id\"))));\n  } catch (e) { return false; }\n}\nfunction nfbClean(sections) {\n  if (!pref(\"hide_promoted\") || !sections) return sections;\n  let removed = 0;\n  const kept = sections.map(section => {\n    if (!Array.isArray(section)) return section;\n    const rest = section.filter(item => !nfbIsAd(item));\n    removed += section.length - rest.length;\n    return rest;\n  });\n  if (!removed) return sections;\n  log(\"NFB: \" + removed + \" promoted posts removed\");\n  return kept;\n}\nhook(\"TFNItemsDataViewController\", \"setSections:restoreScrollPosition:\",\n  (self, orig, sections, restore) => orig(nfbClean(sections), restore));\nhook(\"TFNItemsDataViewController\", \"updateSections:reconfigureItemIdentifiers:withRowAnimation:completion:\",\n  (self, orig, sections, ids, animation, done) =>\n    orig(nfbClean(sections), ids, animation, done));\n\n// NFB's native card-level check, matching NeoFreeBird v7 Ads.x.\nhook(\"TFNTwitterStatus\", \"isCardHidden\", (self, orig) =>\n  pref(\"hide_promoted\") && self.isPromoted() ? true : orig());\n\n// Refilter only currently visible timeline controllers once after injection\n// and when preferences change. No global UIView hook.\nfunction nfbRefreshVisibleTimelines() {\n  try {\n    const Items = cls(\"TFNItemsDataViewController\");\n    const seen = [];\n    for (const list of views(\"UICollectionView\").concat(views(\"UITableView\"))) {\n      for (let r = list.nextResponder(); r; r = r.nextResponder()) {\n        if (r.isKindOfClass_(Items)) {\n          if (!seen.includes(r)) {\n            seen.push(r);\n            r.setSections_restoreScrollPosition_(r.sections(), true);\n          }\n          break;\n        }\n      }\n    }\n    log(\"NFB: checked \" + seen.length + \" visible timeline(s)\");\n  } catch (e) { log(\"NFB refresh error: \" + e); }\n}\nnfbRefreshVisibleTimelines();\nonPrefs(nfbRefreshVisibleTimelines);\n\n// Hide the blue verification badge while retaining other badge types.\nfor (const name of [\"TFSTwitterUser\", \"TFSTwitterUserSource\", \"TFSTwitterTypeaheadUser\"]) {\n  hook(name, \"isBlueVerified\", (self, orig) => pref(\"hide_blue_verified\") ? null : orig());\n  hook(name, \"verified\", (self, orig) => pref(\"hide_blue_verified\") ? false : orig());\n}\nhook(\"T1TwitterCoreStatusViewModelAdapter\", \"isFromUserBlueVerified\", (self, orig) =>\n  pref(\"hide_blue_verified\") ? false : orig());\nhook(\"T1TwitterCoreStatusViewModelAdapter\", \"isFromUserVerified\", (self, orig) =>\n  pref(\"hide_blue_verified\") ? false : orig());\n\n// Recent-search history only; saved searches are left intact.\nhook(\"TTSRecentSearchesDatastore\", \"_tse_setRecentSearch:\", (self, orig, item) => {\n  if (!pref(\"no_history\")) return orig(item);\n});\nhook(\"TTSRecentSearchesDatastore\", \"recentSearches\", (self, orig) =>\n  pref(\"no_history\") ? [] : orig());\n\n// Explore trends and iPad sidebar.\nhook(\"_TtC14T1TwitterSwift28GuideContainerViewController\", \"tfn_navigationBarAccessoryView\", (self, orig) =>\n  pref(\"hide_trends\") ? null : orig());\n// Removed the global UIView.didMoveToWindow hook: it ran for every view\n// and caused unnecessary work during scrolling and layout.\n\n// Restore plain Follow instead of Subscribe.\nhook(\"TFSTwitterRelationship\", \"superFollowEligibleState\", (self, orig) =>\n  pref(\"restore_follow_button\") ? 2 : orig());\n\n// Per-post author controls.\nhook(\"TTAStatusAuthorView\", \"setFollowControlHidden:\", (self, orig, hidden) =>\n  orig(pref(\"hide_follow_button\") ? true : hidden));\nhook(\"TTAStatusAuthorView\", \"_t1_screenshots_modified_setHidden:view:\", (self, orig, hidden, view) => {\n  if (pref(\"hide_message_button\") && view && self.messageButton && view.isEqual_(self.messageButton())) {\n    view.setUserInteractionEnabled(false);\n    return orig(true, view);\n  }\n  return orig(hidden, view);\n});\n\n// Hide Grok creation button, refresh prompt and floating compose button.\nhook(\"T1StandardStatusAskGrokButtonView\", \"didMoveToWindow\", (self, orig) => {\n  orig();\n  if (pref(\"hide_grok_create\")) {\n    self.setHidden(true);\n    self.setUserInteractionEnabled(false);\n  }\n});\nhook(\"TFNPillControl\", \"didMoveToWindow\", (self, orig) => {\n  orig();\n  if (pref(\"hide_timeline_prompts\")) {\n    self.setHidden(true);\n    self.setAlpha(0);\n    self.setUserInteractionEnabled(false);\n  }\n});\nhook(\"TFNFloatingActionButton\", \"didMoveToWindow\", (self, orig) => {\n  orig();\n  if (pref(\"hide_tweet_button\")) {\n    self.setHidden(true);\n    self.setAlpha(0);\n    self.setUserInteractionEnabled(false);\n  }\n});\nhook(\"T1StatusEditedOnXLabelAdapter\", \"shouldBeVisibleForViewModel:\", (self, orig, model) =>\n  pref(\"hide_made_on_x\") ? false : orig(model));\n\n// Hide Spaces/Fleets header.\nhook(\"T1FleetLineHeaderController\", \"_t1_shouldShowFleetLine\", (self, orig) =>\n  pref(\"hide_spaces\") ? false : orig());\nhook(\"_TtC14T1TwitterSwift28FleetLineAccessoryController\", \"isHidden\", (self, orig) =>\n  pref(\"hide_spaces\") ? true : orig());\nhook(\"_TtC14T1TwitterSwift28FleetLineAccessoryController\", \"accessoryView\", (self, orig) =>\n  pref(\"hide_spaces\") ? null : orig());\n\n// Re-run simple visibility preferences when the user changes settings.\nfunction refreshVisibleControls() {\n  // The native views apply didMoveToWindow on the next layout/window cycle.\n  log(\"NeoFreeBird preferences updated; reopen X or refresh the relevant view.\");\n}\nonPrefs(refreshVisibleControls);\nlog(\"NeoFreeBird feature port loaded\");\n"
+      "script": "// NeoFreeBird ad-filter port for jinsb v2.\n// Uses the lightweight timeline filtering pattern shipped by upstream jinsb X Lite,\n// whose hook points are credited to NeoFreeBird. This package remains a separate\n// NeoFreeBird source entry; it does not install or enable the X Lite package.\n\n// Cache Objective-C class capabilities: each class is inspected only once.\nconst kinds = {};\nconst isPromotedItem = item => {\n  try {\n    const name = String(item.class());\n    const kind = kinds[name] || (kinds[name] = name.includes(\"GoogleNativeAd\") ? \"ad\" :\n      item.respondsToSelector_(\"isPromoted\") ? \"post\" :\n      item.respondsToSelector_(\"scribeItem\") ? \"other\" : \"none\");\n    if (kind === \"ad\") return true;\n    if (kind === \"post\") return !!item.isPromoted();\n    if (kind === \"none\") return false;\n    const info = item.scribeItem();\n    return !!(info && (info.promoted_id ||\n      (info.objectForKey_ && info.objectForKey_(\"promoted_id\"))));\n  } catch (_) {\n    return false;\n  }\n};\n\nfunction cleanPromoted(sections) {\n  if (!pref(\"hide_promoted\") || !sections) return sections;\n  let removed = 0;\n  const kept = sections.map(section => {\n    if (!Array.isArray(section)) return section;\n    const filtered = section.filter(item => !isPromotedItem(item));\n    removed += section.length - filtered.length;\n    return filtered;\n  });\n  if (!removed) return sections;\n  log(\"NeoFreeBird: filtered \" + removed + \" promoted item(s)\");\n  return kept;\n}\n\nhook(\"TFNItemsDataViewController\", \"setSections:restoreScrollPosition:\",\n  (self, orig, sections, restore) => orig(cleanPromoted(sections), restore));\n\nhook(\"TFNItemsDataViewController\", \"updateSections:reconfigureItemIdentifiers:withRowAnimation:completion:\",\n  (self, orig, sections, ids, animation, done) =>\n    orig(cleanPromoted(sections), ids, animation, done));\n\n// Re-filter the already-populated timeline once after injection and after prefs change.\nfunction refreshTimeline() {\n  const Items = cls(\"TFNItemsDataViewController\");\n  if (!Items) { log(\"NeoFreeBird: timeline controller unavailable\"); return; }\n  const seen = [];\n  for (const list of views(\"UICollectionView\").concat(views(\"UITableView\"))) {\n    for (let responder = list.nextResponder(); responder; responder = responder.nextResponder()) {\n      if (responder.isKindOfClass_(Items)) {\n        if (!seen.includes(responder)) {\n          seen.push(responder);\n          if (responder.respondsToSelector_(\"sections\") &&\n              responder.respondsToSelector_(\"setSections:restoreScrollPosition:\")) {\n            responder.setSections_restoreScrollPosition_(responder.sections(), true);\n          }\n        }\n        break;\n      }\n    }\n  }\n  log(\"NeoFreeBird: refreshed \" + seen.length + \" timeline(s)\");\n}\nrefreshTimeline();\nonPrefs(refreshTimeline);\n"
     }
   ]
 }
