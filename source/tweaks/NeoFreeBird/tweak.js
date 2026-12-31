@@ -104,45 +104,67 @@ function installSwitchHooks(className) {
 installSwitchHooks("TFSFeatureSwitches");
 installSwitchHooks("TFSInstrumentedFeatureSwitches");
 
-// NFB timeline filtering port. X Lite uses the same controller entry points;
-// this implementation keeps the NFB promotion checks and runs at section updates.
-const nfbClassKinds = {};
-function nfbIsPromotedItem(item) {
-  if (!item) return false;
+// NFB promoted-content filtering, adapted to the working jinsb v2 timeline entry points.
+// Also reprocess already-rendered timeline controllers after injection and preference changes.
+const nfbKinds = {};
+function nfbIsAd(item) {
   try {
-    const className = String(item.class());
-    if (className.indexOf("GoogleNativeAd") !== -1) return true;
-    if (item.respondsToSelector_("isPromoted") && item.isPromoted()) return true;
-    if (item.respondsToSelector_("scribeItem")) {
-      const info = item.scribeItem();
-      if (info && (info.promoted_id ||
-          (info.objectForKey_ && info.objectForKey_("promoted_id")))) return true;
-    }
-    // Timeline view models often wrap the underlying TFNTwitterStatus in "status".
-    if (item.respondsToSelector_("status")) {
-      const status = item.status();
-      if (status && status.respondsToSelector_("isPromoted") && status.isPromoted()) return true;
-    }
-  } catch (e) {}
-  return false;
+    const name = String(item.class());
+    const kind = nfbKinds[name] || (nfbKinds[name] =
+      name.indexOf("GoogleNativeAd") !== -1 ? "ad" :
+      item.respondsToSelector_("isPromoted") ? "post" :
+      item.respondsToSelector_("scribeItem") ? "other" : "none");
+    if (kind === "ad") return true;
+    if (kind === "post") return !!item.isPromoted();
+    if (kind === "none") return false;
+    const info = item.scribeItem();
+    return !!(info && (info.promoted_id ||
+      (info.objectForKey_ && info.objectForKey_("promoted_id"))));
+  } catch (e) { return false; }
 }
 function nfbCleanSections(sections) {
   if (!pref("hide_promoted") || !sections) return sections;
   let removed = 0;
-  const output = sections.map(section => {
+  const kept = sections.map(section => {
     if (!Array.isArray(section)) return section;
-    const kept = section.filter(item => !nfbIsPromotedItem(item));
-    removed += section.length - kept.length;
-    return kept;
+    const filtered = section.filter(item => !nfbIsAd(item));
+    removed += section.length - filtered.length;
+    return filtered;
   });
-  if (removed) log("NFB: filtered " + removed + " promoted timeline item(s)");
-  return removed ? output : sections;
+  if (removed) log("NFB: removed " + removed + " promoted item(s)");
+  return removed ? kept : sections;
 }
-hook("TFNItemsDataViewController", "setSections:restoreScrollPosition:", (self, orig, sections, restore) =>
-  orig(nfbCleanSections(sections), restore));
+hook("TFNItemsDataViewController", "setSections:restoreScrollPosition:",
+  (self, orig, sections, restore) => orig(nfbCleanSections(sections), restore));
 hook("TFNItemsDataViewController", "updateSections:reconfigureItemIdentifiers:withRowAnimation:completion:",
   (self, orig, sections, ids, animation, done) =>
     orig(nfbCleanSections(sections), ids, animation, done));
+
+function nfbRefreshExistingTimelines() {
+  try {
+    const Items = cls("TFNItemsDataViewController");
+    if (!Items) { log("NFB: timeline controller class not found"); return; }
+    const seen = [];
+    const lists = views("UICollectionView").concat(views("UITableView"));
+    for (const list of lists) {
+      for (let responder = list.nextResponder(); responder; responder = responder.nextResponder()) {
+        if (responder.isKindOfClass_(Items)) {
+          if (!seen.includes(responder)) {
+            seen.push(responder);
+            if (responder.respondsToSelector_("sections") &&
+                responder.respondsToSelector_("setSections:restoreScrollPosition:")) {
+              responder.setSections_restoreScrollPosition_(responder.sections(), true);
+            }
+          }
+          break;
+        }
+      }
+    }
+    log("NFB: refreshed " + seen.length + " timeline controller(s)");
+  } catch (e) { log("NFB timeline refresh error: " + e); }
+}
+nfbRefreshExistingTimelines();
+onPrefs(nfbRefreshExistingTimelines);
 
 // Hide the blue verification badge while retaining other badge types.
 for (const name of ["TFSTwitterUser", "TFSTwitterUserSource", "TFSTwitterTypeaheadUser"]) {
