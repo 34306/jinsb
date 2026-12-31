@@ -1,0 +1,64 @@
+name: Build jinsb app source
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - jinsb-v2-bhtwitterx
+    paths:
+      - "source/**"
+      - "tools/make_source.py"
+      - ".github/workflows/build-jinsb-source.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-source:
+    name: Validate and package app tweaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Validate and build hosted source
+        run: |
+          python3 tools/make_source.py source -o dist
+          python3 tools/make_source.py source --inline dist/jinsb-inline-source.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          root = Path("dist")
+          repo = json.loads((root / "repo.json").read_text(encoding="utf-8"))
+          inline = json.loads((root / "jinsb-inline-source.json").read_text(encoding="utf-8"))
+          assert repo.get("packages"), "No tweak packages were generated"
+          assert len(repo["packages"]) == len(inline.get("packages", [])), "Hosted and inline package counts differ"
+          for package in repo["packages"]:
+              file = root / package["file"]
+              assert file.is_file(), f"Missing package file: {file}"
+          print(f"Validated {len(repo['packages'])} tweak package(s).")
+          PY
+
+      - name: Create source archive
+        run: |
+          cd dist
+          zip -qr ../jinsb-app-source.zip .
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: jinsb-app-source
+          path: |
+            jinsb-app-source.zip
+            dist/repo.json
+            dist/packages/**
+            dist/jinsb-inline-source.json
+          if-no-files-found: error
+          retention-days: 14
