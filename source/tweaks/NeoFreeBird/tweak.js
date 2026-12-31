@@ -104,13 +104,13 @@ function installSwitchHooks(className) {
 installSwitchHooks("TFSFeatureSwitches");
 installSwitchHooks("TFSInstrumentedFeatureSwitches");
 
-// NFB promoted-content filtering, adapted to the working jinsb v2 timeline entry points.
-// Also reprocess already-rendered timeline controllers after injection and preference changes.
-const nfbKinds = {};
+// NFB promoted-content filtering. Keep the same lightweight item classification
+// and controller hooks used by jinsb's XLite reference implementation.
+const nfbAdKinds = {};
 function nfbIsAd(item) {
   try {
     const name = String(item.class());
-    const kind = nfbKinds[name] || (nfbKinds[name] =
+    const kind = nfbAdKinds[name] || (nfbAdKinds[name] =
       name.indexOf("GoogleNativeAd") !== -1 ? "ad" :
       item.respondsToSelector_("isPromoted") ? "post" :
       item.respondsToSelector_("scribeItem") ? "other" : "none");
@@ -122,49 +122,51 @@ function nfbIsAd(item) {
       (info.objectForKey_ && info.objectForKey_("promoted_id"))));
   } catch (e) { return false; }
 }
-function nfbCleanSections(sections) {
+function nfbClean(sections) {
   if (!pref("hide_promoted") || !sections) return sections;
   let removed = 0;
   const kept = sections.map(section => {
     if (!Array.isArray(section)) return section;
-    const filtered = section.filter(item => !nfbIsAd(item));
-    removed += section.length - filtered.length;
-    return filtered;
+    const rest = section.filter(item => !nfbIsAd(item));
+    removed += section.length - rest.length;
+    return rest;
   });
-  if (removed) log("NFB: removed " + removed + " promoted item(s)");
-  return removed ? kept : sections;
+  if (!removed) return sections;
+  log("NFB: " + removed + " promoted posts removed");
+  return kept;
 }
 hook("TFNItemsDataViewController", "setSections:restoreScrollPosition:",
-  (self, orig, sections, restore) => orig(nfbCleanSections(sections), restore));
+  (self, orig, sections, restore) => orig(nfbClean(sections), restore));
 hook("TFNItemsDataViewController", "updateSections:reconfigureItemIdentifiers:withRowAnimation:completion:",
   (self, orig, sections, ids, animation, done) =>
-    orig(nfbCleanSections(sections), ids, animation, done));
+    orig(nfbClean(sections), ids, animation, done));
 
-function nfbRefreshExistingTimelines() {
+// NFB's native card-level check, matching NeoFreeBird v7 Ads.x.
+hook("TFNTwitterStatus", "isCardHidden", (self, orig) =>
+  pref("hide_promoted") && self.isPromoted() ? true : orig());
+
+// Refilter only currently visible timeline controllers once after injection
+// and when preferences change. No global UIView hook.
+function nfbRefreshVisibleTimelines() {
   try {
     const Items = cls("TFNItemsDataViewController");
-    if (!Items) { log("NFB: timeline controller class not found"); return; }
     const seen = [];
-    const lists = views("UICollectionView").concat(views("UITableView"));
-    for (const list of lists) {
-      for (let responder = list.nextResponder(); responder; responder = responder.nextResponder()) {
-        if (responder.isKindOfClass_(Items)) {
-          if (!seen.includes(responder)) {
-            seen.push(responder);
-            if (responder.respondsToSelector_("sections") &&
-                responder.respondsToSelector_("setSections:restoreScrollPosition:")) {
-              responder.setSections_restoreScrollPosition_(responder.sections(), true);
-            }
+    for (const list of views("UICollectionView").concat(views("UITableView"))) {
+      for (let r = list.nextResponder(); r; r = r.nextResponder()) {
+        if (r.isKindOfClass_(Items)) {
+          if (!seen.includes(r)) {
+            seen.push(r);
+            r.setSections_restoreScrollPosition_(r.sections(), true);
           }
           break;
         }
       }
     }
-    log("NFB: refreshed " + seen.length + " timeline controller(s)");
-  } catch (e) { log("NFB timeline refresh error: " + e); }
+    log("NFB: checked " + seen.length + " visible timeline(s)");
+  } catch (e) { log("NFB refresh error: " + e); }
 }
-nfbRefreshExistingTimelines();
-onPrefs(nfbRefreshExistingTimelines);
+nfbRefreshVisibleTimelines();
+onPrefs(nfbRefreshVisibleTimelines);
 
 // Hide the blue verification badge while retaining other badge types.
 for (const name of ["TFSTwitterUser", "TFSTwitterUserSource", "TFSTwitterTypeaheadUser"]) {
@@ -186,19 +188,8 @@ hook("TTSRecentSearchesDatastore", "recentSearches", (self, orig) =>
 // Explore trends and iPad sidebar.
 hook("_TtC14T1TwitterSwift28GuideContainerViewController", "tfn_navigationBarAccessoryView", (self, orig) =>
   pref("hide_trends") ? null : orig());
-hook("UIView", "didMoveToWindow", (self, orig) => {
-  orig();
-  if (!pref("hide_trends") && !pref("hide_who_to_follow")) return;
-  const id = String(self.accessibilityIdentifier ? self.accessibilityIdentifier() : "");
-  if (pref("hide_trends") && id === "T1TwitterSwift.TrendsSidebarViewController") {
-    self.setHidden(true);
-    self.setUserInteractionEnabled(false);
-  }
-  if (pref("hide_who_to_follow") && id === "T1UserRecommendationsViewController") {
-    self.setHidden(true);
-    self.setUserInteractionEnabled(false);
-  }
-});
+// Removed the global UIView.didMoveToWindow hook: it ran for every view
+// and caused unnecessary work during scrolling and layout.
 
 // Restore plain Follow instead of Subscribe.
 hook("TFSTwitterRelationship", "superFollowEligibleState", (self, orig) =>
