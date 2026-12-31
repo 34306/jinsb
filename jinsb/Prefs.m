@@ -7,6 +7,14 @@
 #import "Prefs.h"
 #import "Bridge.h"
 #import "Sources.h"
+// The folders in Documents/Themes, read when the settings are first asked for. The folder is made here, so that it shows
+// up in the Files app.
+static NSArray<NSString *> *theme_options(void) {
+    NSString *dir = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"Themes"]; NSFileManager *fm = NSFileManager.defaultManager;
+    [fm createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil]; NSMutableArray *a = [NSMutableArray arrayWithObject:@"None"];
+    for (NSString *n in [[fm contentsOfDirectoryAtPath:dir error:nil] sortedArrayUsingSelector:@selector(localizedCaseInsensitiveCompare:)]) { BOOL d = NO; if ([fm fileExistsAtPath:[[dir stringByAppendingPathComponent:n] stringByAppendingPathComponent:@"IconBundles"] isDirectory:&d] && d) [a addObject:n]; }
+    return a;
+}
 NSArray<NSString *> *jinsb_cylinder_options(void);     // Cylinder/CylinderDriver.m
 
 static NSDictionary *row(NSString *key, NSString *title, PrefKind kind, id def, NSDictionary *more) {
@@ -52,6 +60,25 @@ static NSDictionary<NSString *, NSArray<NSDictionary *> *> *Schema(void) {
             SW(@"hideLabelsFolders", @"Hide icon names in folders", YES),
             SW(@"hideLabelsAppLibrary", @"Hide icon names in the App Library", YES),
             NOTE(@"These three take effect at the next injection. Everything else is set in Atria's own editor on the home screen."),
+        ],
+        @"RealActionButton": @[
+            CH(@"single", @"One press", @"Flashlight", @"Nothing", @"As when held", @"Flashlight", @"Camera", @"Silent mode", @"Screenshot", @"Lock", @"ClipLog", @"App", @"Shortcut"),
+            TX(@"singleTarget", @"App or shortcut", @""),
+            CH(@"double", @"Two presses", @"Camera", @"Nothing", @"As when held", @"Flashlight", @"Camera", @"Silent mode", @"Screenshot", @"Lock", @"ClipLog", @"App", @"Shortcut"),
+            TX(@"doubleTarget", @"App or shortcut", @""),
+            SL(@"timeout", @"Time for the second press (s)", 0.3, 0.2, 1, 0.05),
+            NOTE(@"Holding the button does what is set in iOS. For \"App\" enter the bundle identifier (com.google.ios.youtube), for \"Shortcut\" its name."),
+        ],
+        @"ClipLog": @[
+            SW(@"images", @"Keep images", YES),
+            SW(@"paste", @"Paste at once", YES),
+            CH(@"open", @"Opens with a swipe up", @"On the keyboard", @"On the keyboard", @"At the right edge", @"At the left edge", @"Off"),
+            SL(@"items", @"Entries kept", 100, 20, 300, 10),
+            NOTE(@"A long swipe up that starts on the keyboard opens the list over any app, or give the Action button \"ClipLog\". Tap an entry to copy it again; swipe it for favourites and delete. Everything copied is kept, passwords too, unless the app marks them. The list stays on this device, in jinsb's folder."),
+        ],
+        @"Themes": @[
+            row(@"theme", @"Theme", PrefChoice, @"None", @{ @"options": theme_options() }),
+            NOTE(@"Icon themes made for SnowBoard or Anemone. In the Files app put the theme's folder (the one with \"IconBundles\" in it) into On My iPhone > jinsb > Themes, then open this app again. Icons on the home screen, in the dock and in the App Library change; folder previews do not."),
         ],
         @"Cylinder": @[
             row(@"effect", @"Effect", PrefChoice, @"Cube", @{ @"options": jinsb_cylinder_options() }),

@@ -24,6 +24,7 @@ static id arg_obj(NSString *t) {
     if ([t isEqualToString:@"nil"]) return nil;
     if ([t hasPrefix:@"$"]) { NSInteger i = [[t substringFromIndex:1] integerValue]; return i < (NSInteger)g_vals.count ? g_vals[i] : nil; }
     if ([t hasPrefix:@"\""]) return [t substringWithRange:NSMakeRange(1, t.length - 2)];
+    if ([t rangeOfCharacterFromSet:[[NSCharacterSet characterSetWithCharactersInString:@"0123456789.-"] invertedSet]].location != NSNotFound && !rl_getClass(t.UTF8String)) return t;       // a word without quotes that is no class: a string, not a number (that ended SpringBoard on 31 Dec 2026)
     if ([t rangeOfString:@"."].location != NSNotFound) return @(t.doubleValue);
     if (t.length && (isdigit([t characterAtIndex:0]) || [t characterAtIndex:0] == '-')) return @(t.longLongValue);
     return (id)rl_getClass(t.UTF8String);
