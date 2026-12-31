@@ -18,6 +18,11 @@
 "The web content process ended before SpringBoard restarted." = "网页进程在 SpringBoard 重启前已结束。";
 "From sources" = "来自源";
 "Built in" = "内置";
+"On" = "开启";
+"No tweak is on" = "没有开启的插件";
+"expanded" = "已展开";
+"collapsed" = "已折叠";
+"Built-in tweaks start with the next Inject and run until jinsb is closed. Tweaks from sources start and stop with their switch. Swipe one of those to remove it." = "内置插件在下次注入时启动，并一直运行到 jinsb 关闭。来自源的插件随开关启动和停止，在这些插件上滑动即可移除。";
 "Settings" = "设置";
 "Remove" = "移除";
 "A tweak from a source starts and stops with its switch. Swipe a row to remove it." = "来自源的插件由开关控制启动和停止。左滑可移除。";
