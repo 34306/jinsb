@@ -1,14 +1,119 @@
 {
   "id": "com.xahbx.neofreebird",
   "name": "NeoFreeBird Features",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "xAHBx; adapted from NeoFreeBird (GPL-3.0)",
   "section": "Apps",
   "app": "com.atebits.Tweetie2",
-  "description": "NeoFreeBird-inspired feature switches and promoted-content controls for X.",
+  "description": "Expanded NeoFreeBird feature port for the official X app.",
   "prefs": [
-    { "key": "hide_promoted", "title": "Hide promoted content", "kind": "switch", "default": true },
-    { "key": "hide_premium_upsells", "title": "Hide Premium upsells", "kind": "switch", "default": true },
-    { "key": "hide_grok_create", "title": "Hide Grok creation buttons", "kind": "switch", "default": false }
+    {
+      "key": "hide_promoted",
+      "title": "Hide promoted content",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "hide_premium_upsells",
+      "title": "Hide Premium upsells",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "hide_grok_create",
+      "title": "Hide Grok creation buttons",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "hide_blue_verified",
+      "title": "Hide blue verification badges",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "no_history",
+      "title": "Disable recent search history",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "hide_trends",
+      "title": "Hide Explore trends",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "hide_who_to_follow",
+      "title": "Hide Who to follow",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "restore_follow_button",
+      "title": "Restore normal Follow button",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "hide_follow_button",
+      "title": "Hide Follow buttons on posts",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "hide_message_button",
+      "title": "Hide Message buttons on posts",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "hide_view_count",
+      "title": "Hide view counts",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "hide_spaces",
+      "title": "Hide Spaces bar",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "hide_timeline_prompts",
+      "title": "Hide timeline refresh prompts",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "hide_tweet_button",
+      "title": "Hide floating compose button",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "hide_made_on_x",
+      "title": "Hide Made on X label",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "hide_grok_analyze",
+      "title": "Hide Grok analysis buttons",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "disable_auto_translate",
+      "title": "Disable automatic translations",
+      "kind": "switch",
+      "default": false
+    },
+    {
+      "key": "disable_media_carousel",
+      "title": "Disable media carousel",
+      "kind": "switch",
+      "default": false
+    }
   ]
 }
