@@ -57,6 +57,7 @@ static NSString *const kScript = @"(function (o) {"
     "  var box = cls('UIView').alloc().initWithFrame_([0, 0, w, h]); box.setTag_(0x4a4b); box.setUserInteractionEnabled_(false); box.setAutoresizingMask_(18); box.setBackgroundColor_(cls('UIColor').blackColor());"
     "  var p = image ? cls('UIImageView').alloc().initWithImage_(image) : cls('UIView').alloc().init(); p.setFrame_([0, h * (1 - k), w, h * k]); p.setAutoresizingMask_(2 | 8 | 16); p.setContentMode_(2); p.setClipsToBounds_(true);"
     "  if (!image) p.setBackgroundColor_(col(o.color)); p.setAlpha_(1 - o.dim); box.addSubview_(p); root.addSubview_(box);"
+    "  box.layer().setAllowsHitTesting_(false); p.layer().setAllowsHitTesting_(false);"       // else iOS gives the touches to InputUI and no key works (#109)
     "  box.layer().setCompositingFilter_('sourceAtop'); box.setAlpha_(0.5); first.push(flt('colorBrightness', 'inputAmount', light ? -0.1 : -0.08)); inner.layer().setFilters_(first);"
     "  root.layer().setFilters_([flt('colorContrast', 'inputAmount', 2), flt('colorBrightness', 'inputAmount', 0.5)]);"
     "} return n + ' window(s)'; })";

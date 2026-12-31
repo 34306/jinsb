@@ -77,7 +77,7 @@ NSString *const KeyboardApp = @"com.apple.InputUI";
 static UITextField *gField;
 void show_keyboard(BOOL on) {
     dispatch_sync(dispatch_get_main_queue(), ^{
-        if (!on) { [gField resignFirstResponder]; [gField removeFromSuperview]; gField = nil; return; }
+        if (!on) { if (gField.text.length) rl_log(@"[KEYBOARD] typed: %@", gField.text); [gField resignFirstResponder]; [gField removeFromSuperview]; gField = nil; return; }
         UIWindow *w = nil; for (UIWindowScene *sc in UIApplication.sharedApplication.connectedScenes) if ([sc isKindOfClass:UIWindowScene.class]) w = w ?: sc.keyWindow ?: sc.windows.firstObject;
         gField = gField ?: [[UITextField alloc] initWithFrame:CGRectMake(-50, 0, 10, 10)]; [w addSubview:gField]; [gField becomeFirstResponder]; });
 }
