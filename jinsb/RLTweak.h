@@ -96,6 +96,10 @@ dispatch_queue_t rl_tweak_queue(void);
 // puts one back: SpringBoard sends [target selector:argument] itself, on its main thread, when this app is gone -
 // its hooks are gone then too. The first registration for a target and selector counts (the stock value).
 void rl_when_app_gone(id target, SEL selector, NSUInteger argument);
+// Where "down" is on the screen (Motion.m): x to the right, y downwards; NO = not known (yet). Start and stop go together.
+void rl_tilt_start(void);
+void rl_tilt_stop(void);
+BOOL rl_tilt(double *x, double *y);
 int rl_on_tweak_thread(void);
 #define dispatch_get_main_queue() rl_tweak_queue()
 #define pthread_main_np() rl_on_tweak_thread()

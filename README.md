@@ -26,6 +26,8 @@ iOS 27.0 - 27.2.1, and the betas from 27.0 beta 3 to 27.2.
 | RealActionButton | one press and two presses of the Action button do what you choose; holding it stays as set in iOS |
 | ClipLog | history of copied text and images, opened with a swipe up on the keyboard |
 | Themes | icon themes in the SnowBoard / Anemone format, from the Files app: jinsb/Themes |
+| EdgeSlide | swipe up or down along the left edge of the screen for the volume, along the right edge for the brightness, on the home screen and in apps; off by default |
+| Gravitation | icons fall, bounce or burst apart and roll to where the iPhone is tilted; the dock can fall out too; started by shaking or a double tap with two fingers; off by default |
 
 ## Tweaks in the built-in source
 
