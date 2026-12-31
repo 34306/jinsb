@@ -1,6 +1,6 @@
-// iABH YouTube ad-filter module for jinsb v2.
-// Ad-filter hook points adapted from upstream jinsb YouTube Lite.
-// Upstream attribution: 34306; hook research credits YouTube-X (PoomSmart)
+// iABH YouTube module for jinsb v2.
+// Ad-filter and background-playback hooks adapted from upstream jinsb YouTube Lite.
+// Upstream attribution: 34306; ad hook research credits YouTube-X (PoomSmart)
 // and YouMod (Tonwalter888). See the repository's GPL-3.0 license.
 
 // Keep the upstream activation model: one noads group controls every ad hook.
@@ -14,7 +14,7 @@ const noads = [
   ["MDXSessionImpl", "adPlaying:", 0]
 ].map(([c, sel, value]) => always(c, sel, value));
 
-// Ads among feed videos are identified by the layout name in the description.
+// Ad layouts used by YouTube feed and search results.
 const layouts = [
   "brand_promo", "brand_video_shelf", "brand_video_singleton",
   "carousel_footered_layout", "carousel_headered_layout", "feed_ad_metadata",
@@ -31,6 +31,12 @@ noads.push(
   filter("YTArraySectionViewModel", "insertEntries:atIndex:", 0, noAd)
 );
 
+// Background playback: independent toggle, matching upstream jinsb YouTube Lite.
+const background = [
+  ["YTIPlayabilityStatus", "isPlayableInBackground", 1],
+  ["MLVideo", "playableInBackground", 1]
+].map(([c, sel, value]) => always(c, sel, value));
+
 // Shorts: the list is an ordered set, which filter() cannot take.
 hook("YTReelDataSource", "setReels:", (self, orig, reels) => {
   if (pref("hide_ads") && reels) {
@@ -44,8 +50,10 @@ hook("YTReelDataSource", "setReels:", (self, orig, reels) => {
 });
 
 function apply() {
-  const enabled = !!pref("hide_ads");
-  for (const turn of noads) turn(enabled);
+  const adsEnabled = !!pref("hide_ads");
+  for (const turn of noads) turn(adsEnabled);
+  const backgroundEnabled = !!pref("background");
+  for (const turn of background) turn(backgroundEnabled);
 }
 apply();
 onPrefs(apply);
