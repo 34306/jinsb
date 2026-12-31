@@ -642,7 +642,8 @@ static int bootstrap_main(void) {
     CHECK(nus, "no usable SpringBoard thread right now - try again");
     if (g_target && !g_live) {       // which thread: one that surely runs when the app is opened again, told by its name (kept in the thread's own memory)
         static uint8_t el[0x7e0]; int best = 0;
-        for (int i = 1; i < nth; i++) { char name[48] = {0}; int bl = 0;
+        for (int i = 1; i < nth && g_ncand < 3; i++) { char name[48] = {0}; int bl = 0;
+            if (usable[i] != 2) continue;        // it is busy and may be ending: reading a thread that is gone is a kernel panic
             if (kr(ths[i], el, sizeof el)) return -1;
             for (int o = 0x480, run = 0; o < (int)sizeof el; o++) { int pr = el[o] >= 0x20 && el[o] < 0x7f;
                 if (pr) run++; else { if (!el[o] && run >= 6 && run > bl && run < 48) { bl = run; memcpy(name, el + o - run, run); name[run] = 0; } run = 0; } }
