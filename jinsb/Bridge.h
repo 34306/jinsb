@@ -85,6 +85,8 @@ int  rl_parked_call(uint64_t signed_fn, const void *frame, uint32_t framelen, vo
 typedef void (*rl_generic_hook)(void *ctx, const char *types, int token, uint8_t *frame, uint8_t *ret);
 int  rl_hook_generic(Class cls, SEL sel, rl_generic_hook fn, void *ctx);      // Hook.m; -1 = not hooked
 void rl_hook_orig(int token, uint8_t *frame, uint8_t *ret);                    // the original of such a hook, with the registers of `frame`
+int  rl_hook_filter(Class cls, SEL sel, int arg, const char *predicate_format);   // Hook.m: an array argument is filtered before the original runs, on any thread; token, -1 = not hooked
+void rl_filter_set(int token, int on);
 int  rl_hooks_available(void);               // 1: hooks, tweak classes and blocks can be used (set up on first use)
 void rl_hooks_install_pending(void);
 void rl_hooks_remove_all(void);              // SpringBoard back to stock: hooks out, tweak windows hidden

@@ -305,6 +305,7 @@ static NSString *const kPrelude = @""
 "function cls(name) { return __cls(name); }"
 "function hook(c, sel, fn) { return __hook(String(c), String(sel), fn); }"
 "function always(c, sel, v) { return __always(String(c), String(sel), v ? 1 : 0); }"
+"function filter(c, sel, n, format) { return __filter(String(c), String(sel), Number(n), String(format)); }"
 "function views(name) { return __views(String(name)); }"
 "function after(seconds, fn) { __after(seconds, fn, false); }"
 "function every(seconds, fn) { return __after(seconds, fn, true); }"
@@ -322,7 +323,7 @@ static void run_guarded(ScriptTweak *tw, NSString *what, void (^block)(void)) {
 // ---------------- always(): a method replaced by a constant ----------------
 // The method's implementation becomes a function the target already has that returns 0 or 1. No code of this app takes
 // part in the call: it works on every thread, costs nothing, and stays when this app goes away.
-@interface ScriptFixed : NSObject { @public uint64_t cls, sel, types, orig, imp; BOOL wanted, on; }
+@interface ScriptFixed : NSObject { @public uint64_t cls, sel, types, orig, imp; BOOL wanted, on, filter; int token; }
 @end
 @implementation ScriptFixed
 @end
@@ -333,7 +334,7 @@ static uint64_t constant_function(int one) {
     return f[0] == (one ? 0x52800020u : 0x52800000u) && f[1] == 0xd65f03c0u ? g_pump_sign((uint64_t)f) : 0;       // mov w0, #n ; ret
 }
 static void fixed_apply(ScriptTweak *tw, ScriptFixed *f) {
-    BOOL on = tw.active && f->wanted; if (on == f->on || !g_rl_ready) return;
+    BOOL on = tw.active && f->wanted; if (on == f->on || !g_rl_ready) return; if (f->filter) { rl_filter_set(f->token, on); f->on = on; return; }
     rl_c("class_replaceMethod", 4, f->cls, f->sel, on ? f->imp : f->orig, f->types); f->on = on;
 }
 static ScriptFixed *fixed_make(ScriptTweak *tw, NSString *cname, NSString *sname, int one) {
@@ -367,6 +368,14 @@ static ScriptTweak *make_tweak(NSString *identifier) {
         int token = rl_hook_generic(target, sel, js_hook, (__bridge void *)hk);
         if (token < 0) { rl_log(@"[JS %@] hook: %c[%@ %@] could not be hooked", identifier, meta ? '+' : '-', cname, sname); return NO; }
         (void)cc; return YES; };
+    // filter(): an array argument goes through an NSPredicate in the target itself, on whatever thread the method is called
+    c[@"__filter"] = ^JSValue *(NSString *cname, NSString *sname, int n, NSString *format) {
+        JSContext *cc = [JSContext currentContext]; ScriptTweak *t = weak; ScriptFixed *f = nil; BOOL meta = [cname hasPrefix:@"+"]; NSString *plain = meta || [cname hasPrefix:@"-"] ? [cname substringFromIndex:1] : cname;
+        @try { [NSPredicate predicateWithFormat:format]; } @catch (id e) { rl_log(@"[JS %@] filter: %@", t.identifier, e); format = nil; }
+        Class k = format ? rl_getClass(plain.UTF8String) : Nil; if (k && meta) k = object_getClass(k); if (format && !k) rl_log(@"[JS %@] filter: class %@ does not exist", t.identifier, plain);
+        int token = k && t ? rl_hook_filter(k, sel_registerName(sname.UTF8String), n, format.UTF8String) : -1;
+        if (token >= 0) { f = [ScriptFixed new]; f->filter = YES; f->token = token; f->wanted = f->on = YES; [t.fixed addObject:f]; fixed_apply(t, f); }
+        return [JSValue valueWithObject:^(BOOL on) { ScriptTweak *t2 = weak; if (!f || !t2) return; f->wanted = on; fixed_apply(t2, f); } inContext:cc]; };
     c[@"__always"] = ^JSValue *(NSString *cname, NSString *sname, int one) {
         JSContext *cc = [JSContext currentContext]; ScriptTweak *t = weak; ScriptFixed *f = t ? fixed_make(t, cname, sname, one) : nil;
         return [JSValue valueWithObject:^(BOOL on) { ScriptTweak *t2 = weak; if (!f || !t2) return; f->wanted = on; fixed_apply(t2, f); } inContext:cc]; };

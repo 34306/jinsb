@@ -9,11 +9,30 @@ const groups = {
     ["FBSnacksUnifiedSeenStateMutator", "markUnifiedThreadsAsSeenForViewerSession:idempotenceToken:bucketToStoryCardIdFilters:", 0]],
   stay: [["FBSnacksBucketViewController", "mediaViewDidPlayToEnd:", 0]],
   noads: [
+    // the feed and Reels ask for more ads on their own: not asked, and not taken in
     ["FBFeedAsyncAdsController", "_shouldSendAsyncAdsQuery", 0],
+    ["FBSurfaceAsyncAdsController", "didReceiveModels:isCursorReturned:endCursor:hasNextPage:requestType:loadID:adRequestReason:currentResponsePositionRange:", 0],
+    // stories
     ["FBSnacksAdsPaginatingFetcher", "startFetch:organicConsumption:", 0],
     ["FBSnacksAdsPaginatingFetcher", "fetchAdsForStoryWithRequestPayload:", 0],
     ["FBSnacksAdsPaginatingFetcher", "fetchAdsForStoryWithRequestPayloadAsync:", 0],
+    // between and inside the videos of the Watch feed
+    ["FBVideoFeedAdsPool", "queryControllerDidReceiveAdItems:queryReason:contextualAdsData:", 0],
+    ["FBInstreamAdController", "startTrackingIfNeeded", 0],
     ["FBInstreamAdController", "shouldShowAdPod", 0]],
+  // cards that sell something on ordinary posts and reels ("+" = class method)
+  nocards: [
+    ["+FBFeedStoryMessengerCTARenderingComponent", "newWithAttachment:options:toolbox:", 0],
+    ["+FBFeedStoryAlbumMessageCTARenderingComponent", "newWithAttachment:options:toolbox:", 0],
+    ["+FBCommentMessageInfoAttachmentComponent", "canRenderAttachment:", 0],
+    ["FBCommentStreamRootComponentModel", "stickyFooterController", 0],
+    ["FBCommentStreamRootComponentModel", "stickyFooterStory", 0],
+    ["+FBShortsAffiliateLinkAttachmentEligibilityHelper", "isAffiliateCTARenderingWithSocketFragment:toolbox:playerOrigin:", 0],
+    ["+FBShortsAffiliateLinkAttachmentEligibilityHelper", "isRecPillRenderingWithSocketFragment:awareness:toolbox:", 0],
+    ["+FBShortsAffiliateLinkAttachmentEligibilityHelper", "isShopNowOnPauseEnabledWithToolbox:", 0],
+    ["+FBShortsAffiliateLinkAttachmentEligibilityHelper", "isProductTagOnPauseEnabledWithToolbox:", 0],
+    ["FBVideoFeedShoppableVideoCustomization", "shouldHideShoppableVideoCTA", 1],
+    ["FBShortsOverlayLegacyMetadataPropsValues", "shouldHideShoppableCTAForLongPressFeedback", 1]],
 };
 const switches = {};
 for (const key in groups) switches[key] = groups[key].map(([c, sel, value]) => always(c, sel, value));
@@ -27,13 +46,16 @@ hook("FBTabBarViewController", "setMenuItems:", (self, orig, items) => {
   orig(kept.length ? kept : items);
 });
 
-// The news feed: the list of posts passes here on its way to the screen, the sponsored ones are left out.
-const isAd = post => { try { return String(post.category()) == "SPONSORED"; } catch (e) { return false; } };
-hook("FBNewsFeedPaginableListContentSectionComponentController", "shouldUpdateUIWithEdges:preRenders:loadID:didBootstrap:shouldAnimateInsertion:", (self, orig, posts, next, id, first, animated) => {
-  if (!pref("noads")) return orig(posts, next, id, first, animated);
-  const clean = list => list ? list.filter(p => !isAd(p)) : list;
-  orig(clean(posts), clean(next), id, first, animated);
-});
+// Lists that carry ads among the posts: filter(class, selector, number of the argument, condition for what stays).
+// Facebook builds them on its background threads, where hook() is not called; a filter works there too. A condition
+// that asks an object for something it does not have ends the app, so the kind of object is checked first.
+const story = path => `(NOT (${path}.description BEGINSWITH "<FBMemStory:") OR ${path}.sponsoredData == nil)`;
+const post = `NOT (SELF.description BEGINSWITH "<FBMemNewsFeedEdge:") OR (SELF.category != "SPONSORED" AND ${story("SELF.node")})`;
+const feed = ["FBNewsFeedPaginableListContentSectionComponentController", "shouldUpdateUIWithEdges:preRenders:loadID:didBootstrap:shouldAnimateInsertion:"];
+const reels = "initWithWrappedModels:status:hasPrevious:hasNext:fetchHeadBlock:fetchTailBlock:prefetchWithTriggerBlock:fetchHeadWithTriggerBlock:fetchTailWithTriggerBlock:enterViewPortBlock:exitViewPortBlock:headLoadingState:tailLoadingState:paginationKey:loadID:loadUUID:ttrcQueryContext:emitterID:vendDate:productContext:uiUpdateType:insertNewEdgeBlock:insertNewEdgesBlock:removeEdgesBlock:updateEdgesBlock:updateQueryBuilderFactoryBlock:reRankEdgesBlock:clearUIBlock:session:";
+switches.noads.push(
+  filter(feed[0], feed[1], 0, post), filter(feed[0], feed[1], 1, post),
+  filter("FBSurfaceCSRPaginableList", reels, 0, story("SELF.model.node")));
 
 // The bar was built before the tweak came in: Facebook is asked to build it again. Also after a change of the settings.
 function apply() {

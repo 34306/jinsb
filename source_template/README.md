@@ -50,6 +50,11 @@ on every thread and costs nothing, so prefer it when no decision is needed. It r
 the original back, `turn(true)` replaces it again. A `hook` is only called for the main thread; on other threads the
 original runs.
 
+`filter("Name", "selector:", 0, "condition")` keeps only the items of an array argument (0 = the first one) that meet the
+condition, an `NSPredicate` format, before the original runs. It works on every thread and returns `turn(on)` like
+`always`. A condition that asks an item for something it does not have ends the app, so check what the item is first:
+`NOT (SELF.description BEGINSWITH "<Post:") OR SELF.sponsor == nil`. The argument must be an array.
+
 To look around in an app, launch jinsb with `inject cmd` and write these lines into `Documents/rl_cmd.txt`:
 `apps` (the bundle ids), `enter <bundle id>`, `app <code>` (JavaScript in that app), `apphooks` (calls and time per
 hook). `cls("Name")._shortMethodDescription()` lists the methods of a class, `obj._ivarDescription()` its variables.

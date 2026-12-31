@@ -96,12 +96,14 @@
 #define rl_ent ae3_rl_ent
 #define rl_excport ae3_rl_excport
 #define rl_export ae3_rl_export
+#define rl_filter_set ae3_rl_filter_set
 #define rl_find_view ae3_rl_find_view
 #define rl_find_views ae3_rl_find_views
 #define rl_fn ae3_rl_fn
 #define rl_generic_hook ae3_rl_generic_hook
 #define rl_getClass ae3_rl_getClass
 #define rl_guard ae3_rl_guard
+#define rl_hook_filter ae3_rl_hook_filter
 #define rl_hook_generic ae3_rl_hook_generic
 #define rl_hook_orig ae3_rl_hook_orig
 #define rl_hook_stats ae3_rl_hook_stats
