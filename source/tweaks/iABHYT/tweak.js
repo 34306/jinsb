@@ -3,17 +3,6 @@
 // Upstream attribution: 34306; hook research credits YouTube-X (PoomSmart)
 // and YouMod (Tonwalter888). See the repository's GPL-3.0 license.
 
-// Ad-related methods are forced to their non-ad state only when enabled.
-const adSwitches = [
-  ["YTLocalPlaybackController", "createAdsPlaybackCoordinator", 0],
-  ["YTIPlayerResponse", "playerAdsArray", 0],
-  ["YTIPlayerResponse", "adSlotsArray", 0],
-  ["YTAdElementsCellExternallyManagedSlotAdapterImpl", "isValidSlotType:", 0],
-  ["YTAdsInnerTubeContextDecoratorImpl", "decorateContext:serviceType:", 0],
-  ["YTAccountScopedAdsInnerTubeContextDecoratorImpl", "decorateContext:serviceType:", 0],
-  ["MDXSessionImpl", "adPlaying:", 0]
-];
-
 const adLayouts = [
   "brand_promo", "brand_video_shelf", "brand_video_singleton",
   "carousel_footered_layout", "carousel_headered_layout", "feed_ad_metadata",
@@ -25,14 +14,26 @@ const adLayouts = [
 ];
 const adPredicate = `NOT (SELF.description MATCHES "(?s).*(${adLayouts.join("|")}).*")`;
 
+const adHooks = [
+  ["YTLocalPlaybackController", "createAdsPlaybackCoordinator", 0],
+  ["YTIPlayerResponse", "playerAdsArray", 0],
+  ["YTIPlayerResponse", "adSlotsArray", 0],
+  ["YTAdElementsCellExternallyManagedSlotAdapterImpl", "isValidSlotType:", 0],
+  ["YTAdsInnerTubeContextDecoratorImpl", "decorateContext:serviceType:", 0],
+  ["YTAccountScopedAdsInnerTubeContextDecoratorImpl", "decorateContext:serviceType:", 0],
+  ["MDXSessionImpl", "adPlaying:", 0]
+].map(([className, selector, value]) => always(className, selector, value));
+
+const feedFilters = [
+  filter("YTInnerTubeCollectionViewController", "addSectionsFromArray:", 0, adPredicate),
+  filter("YTArraySectionViewModel", "initWithEntries:", 0, adPredicate),
+  filter("YTArraySectionViewModel", "insertEntries:atIndex:", 0, adPredicate)
+];
+
 function applyAdFilter() {
   const enabled = !!pref("hide_ads");
-  for (const [className, selector, value] of adSwitches) {
-    always(className, selector, enabled ? value : null);
-  }
-  filter("YTInnerTubeCollectionViewController", "addSectionsFromArray:", enabled ? 0 : null, adPredicate);
-  filter("YTArraySectionViewModel", "initWithEntries:", enabled ? 0 : null, adPredicate);
-  filter("YTArraySectionViewModel", "insertEntries:atIndex:", enabled ? 0 : null, adPredicate);
+  for (const turn of adHooks) turn(enabled);
+  for (const turn of feedFilters) turn(enabled);
 }
 applyAdFilter();
 onPrefs(applyAdFilter);
