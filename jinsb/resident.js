@@ -482,6 +482,21 @@ function timer(tweak, seconds, fn, repeats) {
   t.handle = classHandle(CLASS('NSTimer')).timerWithTimeInterval_repeats_block_(d, !!repeats, new Pointer(t.block.p)); if (repeats) t.handle.setTolerance_(d / 10);
   tweak.timers.add(t); classHandle(CLASS('NSRunLoop')).mainRunLoop().addTimer_forMode_(t.handle, 'kCFRunLoopCommonModes'); return () => t.stop();
 }
+// A class of a tweak's own, for what iOS wants to ask an object: its methods are hooks over one that returns 0. A class cannot be
+// taken back, so it is made once; without the tweak its methods return 0.
+function ownClass(tweak, name, above, methods) {
+  const nothing = constant(0); if (!nothing) throw new Error('newClass: not possible on this version of iOS'); let c = CLASS(name); const fresh = !c;
+  if (fresh) { c = C('objc_allocateClassPair', CLASS(above), intern(name), 0n); if (!c) throw new Error('newClass: no class ' + name); }
+  for (const sel of Object.keys(methods)) C('class_addMethod', c, SEL(sel), nothing, intern(methods[sel][0])); if (fresh) C('objc_registerClassPair', c);
+  for (const sel of Object.keys(methods)) install(tweak, lookUp(name, sel), { fn: methods[sel][1] }); return classHandle(c);
+}
+function posted(tweak, name, fn) {               // told of a Darwin notification, on the main queue. (The block gets a number, the token: with the pattern "@" it would be taken for an object)
+  const s = take(); let token = 0n; try { clear(s, 8);
+    const b = block(() => { if (tweak.active && tweaks.get(tweak.id) === tweak) attempt(tweak, 'onPost', fn); return undefined; }, ''), bad = C('notify_register_dispatch', intern(name), A(s), F('_dispatch_main_q'), b.p) & 0xffffffffn;
+    if (bad) { BLOCKS.delete(b); throw new Error('onPost: ' + name + ': ' + bad); } token = BigInt(view.getUint32(s, true));
+  } finally { give(s); }
+  const t = { stop() { if (tweak.timers.delete(t) && token) C('notify_cancel', token); } }; tweak.timers.add(t); return () => t.stop();       // (a first argument of 0 is not possible, and not needed: see the block)
+}
 function functionsFor(tweak) {
   const id = tweak.id; return {
     cls: name => { const c = CLASS(String(name)); return c ? classHandle(c) : null; },
@@ -495,6 +510,10 @@ function functionsFor(tweak) {
     whenGone: () => {},                          // (nothing goes away: this engine ends with the target)
     traffic, post: name => { C('notify_post', intern(String(name))); },
     quit: why => { say(id, 'ends here: ' + why); stop(id); },      // for the tweaks of jinsb itself: a setting asks for what only the compiled one can do; the next Inject starts that
+    // Also only for them: a class { "selector:": ["types", (self, orig, ...args) => {}] }, a notification from another process, and
+    // a function for a message that wants a block (it is told no arguments).
+    newClass: (name, above, methods) => ownClass(tweak, String(name), String(above), methods), onPost: (name, fn) => posted(tweak, String(name), fn),
+    callback: fn => new Pointer(block(() => { if (tweak.active) attempt(tweak, 'callback', fn); return undefined; }, '').p),
     log: (...a) => say(id, a.map(x => typeof x === 'string' ? x : kindOf(x) ? String(x) : JSON.stringify(x)).join(' ')), device: G.__device,
   };
 }

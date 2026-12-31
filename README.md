@@ -24,7 +24,7 @@ iOS 27.0 - 27.2.1, and the betas from 27.0 beta 3 to 27.2.
 | DuoMirror | for the left hand: dock on the left edge, and Reachability; iPhone Duo only |
 | Cylinder | page effects on the home screen |
 | RealActionButton | one press and two presses of the Action button do what you choose; holding it stays as set in iOS |
-| ClipLog | history of copied text and images, opened with a swipe up on the keyboard |
+| ClipLog | history of copied text and images, opened with a swipe up on the keyboard. iOS may ask "Allow Paste" when something is copied: ClipLog keeps it once you allow it |
 | Themes | icon themes in the SnowBoard / Anemone format, from the Files app: jinsb/Themes |
 | Fonts | another font for SpringBoard: one that iOS has, or your own from the Files app: jinsb/Fonts |
 | KeyboardStyle | black keyboard, or a picture or colour behind the keys, in all apps; pictures from the Files app: jinsb/Keyboard |
@@ -54,7 +54,7 @@ A source of your own: `source_template/`.
 
 Tweaks from sources are scripts. Once started they live in SpringBoard itself, or in the app they are for, and need jinsb no more: they go on when it is closed, until a respring, a restart or the end of that app. The next Inject finds them there and carries on with them. "Stay without jinsb" (the gear on the Log tab, on at first) turns that off; a script this does not work for runs in jinsb, like the rest.
 
-Of the tweaks that are part of jinsb, 2nd, NetHUD (the line at the top), RealActionButton and Themes do the same. The effect of Cylinder stays until a respring too. The others run inside jinsb: they stop when it is closed. And no tweak outlives a respring.
+Of the tweaks that are part of jinsb, 2nd, NetHUD (the line at the top), ClipLog, RealActionButton and Themes do the same. The effect of Cylinder stays until a respring too. The others run inside jinsb: they stop when it is closed. And no tweak outlives a respring.
 
 How it works is at the top of `jinsb/resident.js` and of `jinsb/Resident.m`.
 

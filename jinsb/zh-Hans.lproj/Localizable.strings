@@ -10,7 +10,7 @@
 "Settings" = "设置";
 "Remove" = "移除";
 "A tweak from a source starts and stops with its switch. Swipe a row to remove it." = "来自源的插件由开关控制启动和停止。左滑可移除。";
-"2nd, NetHUD, RealActionButton and Themes stay without this app where that is possible, and then follow their switch at once. For the others a switch chooses what the next Inject starts, and a running one stays until this app ends. Settings apply at once." = "2nd、NetHUD、RealActionButton 和 Themes 在可行时无需本应用即可保持运行，并立即响应开关。其他插件的开关决定下次注入时启动哪些；已在运行的会保持到本应用退出。设置立即生效。";
+"2nd, NetHUD, ClipLog, RealActionButton and Themes stay without this app where that is possible, and then follow their switch at once. For the others a switch chooses what the next Inject starts, and a running one stays until this app ends. Settings apply at once." = "2nd、NetHUD、ClipLog、RealActionButton 和 Themes 在可行时无需本应用即可保持运行，并立即响应开关。其他插件的开关决定下次注入时启动哪些；已在运行的会保持到本应用退出。设置立即生效。";
 "A switch chooses what the next Inject starts; a tweak that is already running stays until this app ends. Settings apply at once." = "开关决定下次注入时启动哪些插件；已在运行的插件会保持到本应用退出。设置立即生效。";
 "Keep this app open in the background: closing it or a respring removes the tweaks." = "请让本应用保持在后台：关闭应用或注销后插件会失效。";
 "OK" = "好";
