@@ -290,7 +290,12 @@ static int swap_ports_held(uint64_t tro, uint32_t mask, mach_port_t port, uint32
     // On most kernels the helper thread also stands three words before it; 27.0.1 on A16 keeps something else there,
     // so that word decides only when the four others match in more than one place.
     int lowest = 0x4000; static int seen; if (!seen) { NSInteger v = [NSUserDefaults.standardUserDefaults integerForKey:@"swapDepth"]; if (v >= 0x18 && v <= 0x4000 - 0x48 && !(v & 7)) seen = (int)v; }       // the same call sleeps at the same depth: where the last one was found is read first
-    if (!e && seen && !kr(ks + seen - 0x18, pg + seen - 0x18, 0x60)) { uint64_t *q = (uint64_t *)(pg + seen); if (q[0] == D_tro && q[2] == mask && q[7] == g_D && q[8] == H && q[-3] == H) slot = ks + seen; }
+    // Four neighbours are enough at a depth that is known: without that, 27.0.1 on A16 and A17 read the whole stack every
+    // time, 4 s with the lock held. An app that goes to the background in that time freezes the phone: runningboardd sets
+    // its role, which takes the task lock and then the mutex of every thread, the dummy's too (panic of 31 Dec 2026).
+    const int depths[2] = { seen, 0x39e8 };       // (0x39e8: 27.0.1, before a first scan)
+    for (int i = 0; i < 2 && !e && !slot; i++) { int o = depths[i]; if (!o || (i && o == seen) || kr(ks + o - 0x18, pg + o - 0x18, 0x60)) continue;
+        uint64_t *q = (uint64_t *)(pg + o); if (q[0] == D_tro && q[2] == mask && q[7] == g_D && q[8] == H) slot = ks + o; }
     for (int at = 0x4000 - 0x200; !e && at >= 0 && !slot; at -= 0x200) { if (kr(ks + at, pg + at, 0x200)) break; lowest = at;
         for (int o = lowest + 0x18; o + 0x48 <= 0x4000; o += 8) { uint64_t *q = (uint64_t *)(pg + o);
             if (q[0] == D_tro && q[2] == mask && q[7] == g_D && q[8] == H && q[-3] == H) slot = ks + o; } }
