@@ -152,6 +152,7 @@ static void clPick(NSDictionary *e) {
         id url = [NSURL fileURLWithPath:clPath(e)], provider = [[NSItemProvider alloc] initWithContentsOfURL:url]; id data = nil;
         data = [NSData dataWithContentsOfFile:clPath(e)];
         if ([data length] && [data length] <= 0x40000) [pb setData:data forPasteboardType:e[@"type"]];
+        else if (![e[@"type"] isEqual:@"com.compuserve.gif"]) { UIImage *image = [UIImage imageWithContentsOfFile:clPath(e)]; if (image) pb.image = image; }     // (a provider would add the file's address, and some apps paste that)
         else if (provider) pb.itemProviders = @[provider];
     } else pb.string = e[@"text"];
     clSeen = pb.changeCount; NSLog(@"[ClipLog] %@ is on the pasteboard", e[@"file"] ? @"image" : @"text");
