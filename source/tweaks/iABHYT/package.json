@@ -1,0 +1,17 @@
+{
+  "id": "com.iabdullahhb.youtubeadblock",
+  "name": "iABH YouTube",
+  "version": "0.1.0",
+  "author": "iabdullahhb; adapted from jinsb YouTube Lite (GPL-3.0)",
+  "section": "Apps",
+  "app": "com.google.ios.youtube",
+  "description": "Ad filtering for YouTube playback, feed, search and Shorts. Part of the iABH multi-app source.",
+  "prefs": [
+    {
+      "key": "hide_ads",
+      "title": "Hide ads",
+      "kind": "switch",
+      "default": true
+    }
+  ]
+}
