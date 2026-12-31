@@ -54,9 +54,21 @@ A source of your own: `source_template/`.
 
 Tweaks from sources are scripts. Once started they live in SpringBoard itself, or in the app they are for, and need jinsb no more: they go on when it is closed, until a respring, a restart or the end of that app. The next Inject finds them there and carries on with them. "Stay without jinsb" (the gear on the Log tab, on at first) turns that off; a script this does not work for runs in jinsb, like the rest.
 
-Of the tweaks that are part of jinsb, 2nd, NetHUD (the line at the top), ClipLog, RealActionButton and Themes do the same. The effect of Cylinder stays until a respring too. The others run inside jinsb: they stop when it is closed. And no tweak outlives a respring.
+Of the tweaks that are part of jinsb, 2nd, NetHUD (the line at the top), ClipLog, RealActionButton and Themes do the same. The effect of Cylinder stays until a respring too. The others run inside jinsb: without more, they stop when it is closed. And no tweak outlives a respring. Three more switches are for that, all off at first:
 
-How it works is at the top of `jinsb/resident.js` and of `jinsb/Resident.m`.
+| switch | what it does |
+|---|---|
+| Keep the tweaks running | swiping jinsb away in the app switcher only removes its card: it goes on in the background. If jinsb ends all the same, and after a respring, it comes back in the background and injects again |
+| Also after a restart of the iPhone | the same after a restart, once the iPhone has been unlocked |
+| Apps with tweaks cannot be swiped away | an app entered in the Apps tab keeps its tweaks until it ends for another reason |
+
+- It needs Background App Refresh (Settings > General) for jinsb; Low Power Mode may switch that off.
+- Coming back takes some ten seconds after jinsb has ended and about half a minute after a respring, at worst some minutes. The tweaks that run in jinsb are off in between; the others only after a respring.
+- Every start is a full injection, with the same risk as a tap on Inject. After a crash during one or in the minute after it, after four such starts without a quiet hour in between, and after a second restart of the iPhone within an hour, jinsb waits for you.
+- Respring in jinsb is the way to turn the tweaks off: they stay off until the next Inject.
+- An app's tweaks are not started again when the app was closed. Do that in the Apps tab.
+
+How it works is at the top of `jinsb/resident.js`, `jinsb/Resident.m` and of `jinsb/KeepRunning.m`.
 
 ## Build
 

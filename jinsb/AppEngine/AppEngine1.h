@@ -107,6 +107,8 @@
 #define rl_fn ae1_rl_fn
 #define rl_generic_hook ae1_rl_generic_hook
 #define rl_getClass ae1_rl_getClass
+#define rl_gone_clear ae1_rl_gone_clear
+#define rl_gone_message ae1_rl_gone_message
 #define rl_guard ae1_rl_guard
 #define rl_hook_filter ae1_rl_hook_filter
 #define rl_hook_generic ae1_rl_hook_generic
@@ -155,6 +157,7 @@
 #define rl_parked ae1_rl_parked
 #define rl_parked_call ae1_rl_parked_call
 #define rl_poke_views ae1_rl_poke_views
+#define rl_protect ae1_rl_protect
 #define rl_raw ae1_rl_raw
 #define rl_raw2 ae1_rl_raw2
 #define rl_raw_conv ae1_rl_raw_conv

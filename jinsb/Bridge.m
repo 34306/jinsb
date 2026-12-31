@@ -680,6 +680,14 @@ static void keep_from_being_ended(int pid) {
         rl_log(@"[BRIDGE] keep-alive: protection against being ended in the background -> %s", ok ? "granted" : "refused"); if (ok) g_guard = a;
     } @catch (id e) { rl_log(@"[BRIDGE] keep-alive: no protection against being ended: %@", e); }
 }
+// The same for another process, on a memory rank of the caller's choice (an app whose tweaks should last, KeepRunning.m).
+id rl_protect(int pid, int band) {
+    @try {
+        id target = pid > 0 ? [(id)rl_getClass("RBSTarget") targetWithPid:pid] : nil, stay = [(id)rl_getClass("RBSResistTerminationGrant") grantWithResistance:40], rank = [(id)rl_getClass("RBSJetsamPriorityGrant") grantWithBand:(NSUInteger)band];
+        if (!target || !stay || !rank) return nil;
+        id a = [[(id)rl_getClass("RBSAssertion") alloc] initWithExplanation:@"jinsb app" target:target attributes:@[stay, rank]]; return a && [a acquireWithError:NULL] ? a : nil;
+    } @catch (id e) { rl_log(@"[BRIDGE] pid %d is not protected: %@", pid, e); return nil; }
+}
 int rl_keepalive(void) {
     @autoreleasepool {
         keep_from_being_ended(getpid());
