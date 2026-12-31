@@ -192,6 +192,7 @@
 #define rl_tweak_on ae1_rl_tweak_on
 #define rl_tweak_queue ae1_rl_tweak_queue
 #define rl_tweak_set ae1_rl_tweak_set
+#define rl_tweak_switched ae1_rl_tweak_switched
 #define rl_tweaks_start ae1_rl_tweaks_start
 #define rl_twin_remote ae1_rl_twin_remote
 #define rl_when_app_gone ae1_rl_when_app_gone

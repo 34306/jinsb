@@ -10,6 +10,7 @@
 "Settings" = "设置";
 "Remove" = "移除";
 "A tweak from a source starts and stops with its switch. Swipe a row to remove it." = "来自源的插件由开关控制启动和停止。左滑可移除。";
+"2nd, NetHUD, RealActionButton and Themes stay without this app where that is possible, and then follow their switch at once. For the others a switch chooses what the next Inject starts, and a running one stays until this app ends. Settings apply at once." = "2nd、NetHUD、RealActionButton 和 Themes 在可行时无需本应用即可保持运行，并立即响应开关。其他插件的开关决定下次注入时启动哪些；已在运行的会保持到本应用退出。设置立即生效。";
 "A switch chooses what the next Inject starts; a tweak that is already running stays until this app ends. Settings apply at once." = "开关决定下次注入时启动哪些插件；已在运行的插件会保持到本应用退出。设置立即生效。";
 "Keep this app open in the background: closing it or a respring removes the tweaks." = "请让本应用保持在后台：关闭应用或注销后插件会失效。";
 "OK" = "好";
@@ -146,7 +147,7 @@
 "Starts the tweaks without opening jinsb." = "无需打开 jinsb 即可启动插件。";
 "Tweaks from sources" = "来自源的插件";
 "Stay without jinsb" = "关闭 jinsb 后继续运行";
-"These tweaks are scripts. Once started they live in SpringBoard, or in the app they are for, and go on when jinsb is closed. They end with a respring, a restart, or the end of that app. Tweaks that are part of jinsb still need it. A change here counts from the next time the tweaks are started." = "这些插件是脚本。启动后，它们驻留在 SpringBoard 或对应的 App 中，关闭 jinsb 后仍会继续运行；注销、重新启动 iPhone 或该 App 结束时才会停止。jinsb 自带的插件仍然需要 jinsb。此处的更改从下次启动插件时生效。";
+"These tweaks are scripts. Once started they live in SpringBoard, or in the app they are for, and go on when jinsb is closed. They end with a respring, a restart, or the end of that app. Some of the tweaks that are part of jinsb do the same, the others still need it. A change here counts from the next time the tweaks are started." = "这些插件是脚本。启动后，它们驻留在 SpringBoard 或对应的 App 中，关闭 jinsb 后仍会继续运行；注销、重新启动 iPhone 或该 App 结束时才会停止。jinsb 自带的部分插件也是如此，其余插件仍然需要 jinsb。此处的更改从下次启动插件时生效。";
 "Keep this app open in the background: closing it removes the tweaks that run in jinsb, and a respring removes all of them." = "请让本应用保持在后台：关闭应用后在 jinsb 中运行的插件会失效，注销后所有插件都会失效。";
 "Look" = "外观";
 "Black" = "黑色";

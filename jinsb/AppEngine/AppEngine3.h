@@ -192,6 +192,7 @@
 #define rl_tweak_on ae3_rl_tweak_on
 #define rl_tweak_queue ae3_rl_tweak_queue
 #define rl_tweak_set ae3_rl_tweak_set
+#define rl_tweak_switched ae3_rl_tweak_switched
 #define rl_tweaks_start ae3_rl_tweaks_start
 #define rl_twin_remote ae3_rl_twin_remote
 #define rl_when_app_gone ae3_rl_when_app_gone

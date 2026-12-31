@@ -71,6 +71,7 @@ NSArray<NSString *> *rl_tweak_names(void);               // the tweaks compiled 
 int      rl_device_is_duo(void);                         // the two-display iPhone
 BOOL     rl_device_fits(NSString *only);                 // nil, "duo" or "bar"
 BOOL     rl_tweak_fits(NSString *name);                  // a compiled tweak that is for this device
+void     rl_tweak_switched(NSString *name, BOOL on);     // the switch of a compiled tweak: one that lives in SpringBoard follows at once (on the tweak queue)
 BOOL     rl_tweak_on(NSString *name);                    // its constructors run at the next start of the bridge
 void     rl_tweak_set(NSString *name, BOOL on);
 

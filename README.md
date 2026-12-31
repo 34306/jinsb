@@ -54,7 +54,7 @@ A source of your own: `source_template/`.
 
 Tweaks from sources are scripts. Once started they live in SpringBoard itself, or in the app they are for, and need jinsb no more: they go on when it is closed, until a respring, a restart or the end of that app. The next Inject finds them there and carries on with them. "Stay without jinsb" (the gear on the Log tab, on at first) turns that off; a script this does not work for runs in jinsb, like the rest.
 
-The tweaks that are part of jinsb run inside jinsb: they stop when it is closed. And no tweak outlives a respring.
+Of the tweaks that are part of jinsb, 2nd, NetHUD (the line at the top), RealActionButton and Themes do the same. The effect of Cylinder stays until a respring too. The others run inside jinsb: they stop when it is closed. And no tweak outlives a respring.
 
 How it works is at the top of `jinsb/resident.js` and of `jinsb/Resident.m`.
 
