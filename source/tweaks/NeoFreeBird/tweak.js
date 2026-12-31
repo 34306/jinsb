@@ -1,8 +1,9 @@
-// NeoFreeBird-inspired X feature port for jinsb v2.
-// Adapted from NeoFreeBird/app (GPL-3.0). This is a JS port, not a binary NFB injection.
-// Hooks and feature-switch names must be checked against the installed X build.
+// NeoFreeBird feature port for jinsb v2.
+// Adapted from NeoFreeBird/app (GPL-3.0). Not the original NFB binary.
+// Targets the App Store X app. Class/selector names are sourced from NFB v7
+// and may change between X releases.
 
-const premiumUpsellKeys = new Set([
+const premiumUpsellKeys = [
   "ios_profile_analytics_upsell_enabled",
   "ios_profile_analytics_upsell_possible_enabled",
   "ios_profile_upgrade_upsell_enabled",
@@ -25,9 +26,9 @@ const premiumUpsellKeys = new Set([
   "ios_notifications_blue_verified_introductory_offer_visible",
   "ios_notifications_blue_verified_introductory_offer_prefix_visible",
   "dash_items_download_grok_enabled"
-]);
+];
 
-const grokCreateKeys = new Set([
+const grokCreateKeys = [
   "ios_composer_grok_button_enabled",
   "grok_imagine_composer_enabled",
   "grok_composer_imagine_is_enabled",
@@ -41,24 +42,38 @@ const grokCreateKeys = new Set([
   "grok_ios_imagine_cta_timeline_enabled",
   "grok_ios_imagine_cta_profile_enabled",
   "grok_immersive_create_own_button_enabled"
-]);
+];
 
-function overridden(key) {
-  const k = String(key);
-  if (pref("hide_premium_upsells") && premiumUpsellKeys.has(k)) return false;
-  if (pref("hide_grok_create") && grokCreateKeys.has(k)) return false;
-  if (pref("hide_promoted") && (
-      k === "ssp_ads_spotlight" ||
-      k === "ssp_ads_spotlight_client_only_integration" ||
-      k === "ssp_ads_spotlight_client_only_integration_preload" ||
-      k === "ssp_ads_home_enabled" ||
-      k === "ssp_ads_home_client_only_integration" ||
-      k === "ssp_ads_profile" ||
-      k === "ssp_ads_profile_client_only_integration_enabled" ||
-      k === "ssp_ads_immersive" ||
-      k === "ssp_ads_immersive_client_only_integration" ||
-      k === "ssp_ads_tweet_details" ||
-      k === "ssp_ads_tweet_details_client_only_integration"
+const adKeys = [
+  "ssp_ads_spotlight",
+  "ssp_ads_spotlight_client_only_integration",
+  "ssp_ads_spotlight_client_only_integration_preload",
+  "ssp_ads_home_enabled",
+  "ssp_ads_home_client_only_integration",
+  "ssp_ads_profile",
+  "ssp_ads_profile_client_only_integration_enabled",
+  "ssp_ads_immersive",
+  "ssp_ads_immersive_client_only_integration",
+  "ssp_ads_tweet_details",
+  "ssp_ads_tweet_details_client_only_integration"
+];
+
+function isIn(list, key) { return list.indexOf(String(key)) !== -1; }
+function switchValue(key) {
+  if (pref("hide_premium_upsells") && isIn(premiumUpsellKeys, key)) return false;
+  if (pref("hide_grok_create") && isIn(grokCreateKeys, key)) return false;
+  if (pref("hide_promoted") && isIn(adKeys, key)) return false;
+  if (pref("hide_grok_analyze") && (
+    key === "grok_ios_author_view_analyze_button_via_backend_enabled" ||
+    key === "ios_ui_inline_actions_grok_replaces_view_count_enabled" ||
+    key === "grok_ios_profile_summary_enabled"
+  )) return false;
+  if (pref("disable_auto_translate") && String(key).indexOf("grok_translations_") === 0 &&
+      String(key).indexOf("_auto_translation_is_enabled") !== -1) return false;
+  if (pref("disable_media_carousel") && (
+    key === "ios_ui_multi_media_carousel_avatar_avoidance_enabled" ||
+    key === "ios_ui_multi_media_carousel_enabled" ||
+    key === "ios_ui_quote_tweet_multi_media_carousel_enabled"
   )) return false;
   return null;
 }
@@ -66,22 +81,22 @@ function overridden(key) {
 function installSwitchHooks(className) {
   for (const selector of ["boolForKey:", "unsafePeekBoolForKey:"]) {
     hook(className, selector, (self, orig, key) => {
-      const value = overridden(key);
+      const value = switchValue(key);
       return value === null ? orig(key) : value;
     });
   }
   for (const selector of ["integerForKey:", "unsafePeekIntegerForKey:"]) {
     hook(className, selector, (self, orig, key) => {
-      const value = overridden(key);
+      const value = switchValue(key);
       return value === null ? orig(key) : (value ? 1 : 0);
     });
   }
   hook(className, "numberForKey:", (self, orig, key) => {
-    const value = overridden(key);
+    const value = switchValue(key);
     return value === null ? orig(key) : (value ? 1 : 0);
   });
   hook(className, "rawValueForKey:", (self, orig, key) => {
-    const value = overridden(key);
+    const value = switchValue(key);
     return value === null ? orig(key) : (value ? 1 : 0);
   });
 }
@@ -89,10 +104,99 @@ function installSwitchHooks(className) {
 installSwitchHooks("TFSFeatureSwitches");
 installSwitchHooks("TFSInstrumentedFeatureSwitches");
 
-// NFB's promoted-content gate. This is a separate seam from the feature switches.
+// NFB's direct promoted-content gate.
 hook("TFNTwitterAPICommandContext", "allowPromotedContent", (self, orig) =>
   pref("hide_promoted") ? false : orig()
 );
 
-// Log only when the script starts; avoid noisy per-request logging.
-log("NFB feature port loaded");
+// Hide the blue verification badge while retaining other badge types.
+for (const name of ["TFSTwitterUser", "TFSTwitterUserSource", "TFSTwitterTypeaheadUser"]) {
+  hook(name, "isBlueVerified", (self, orig) => pref("hide_blue_verified") ? null : orig());
+  hook(name, "verified", (self, orig) => pref("hide_blue_verified") ? false : orig());
+}
+hook("T1TwitterCoreStatusViewModelAdapter", "isFromUserBlueVerified", (self, orig) =>
+  pref("hide_blue_verified") ? false : orig());
+hook("T1TwitterCoreStatusViewModelAdapter", "isFromUserVerified", (self, orig) =>
+  pref("hide_blue_verified") ? false : orig());
+
+// Recent-search history only; saved searches are left intact.
+hook("TTSRecentSearchesDatastore", "_tse_setRecentSearch:", (self, orig, item) => {
+  if (!pref("no_history")) return orig(item);
+});
+hook("TTSRecentSearchesDatastore", "recentSearches", (self, orig) =>
+  pref("no_history") ? [] : orig());
+
+// Explore trends and iPad sidebar.
+hook("_TtC14T1TwitterSwift28GuideContainerViewController", "tfn_navigationBarAccessoryView", (self, orig) =>
+  pref("hide_trends") ? null : orig());
+hook("UIView", "didMoveToWindow", (self, orig) => {
+  orig();
+  if (!pref("hide_trends") && !pref("hide_who_to_follow")) return;
+  const id = String(self.accessibilityIdentifier ? self.accessibilityIdentifier() : "");
+  if (pref("hide_trends") && id === "T1TwitterSwift.TrendsSidebarViewController") {
+    self.setHidden(true);
+    self.setUserInteractionEnabled(false);
+  }
+  if (pref("hide_who_to_follow") && id === "T1UserRecommendationsViewController") {
+    self.setHidden(true);
+    self.setUserInteractionEnabled(false);
+  }
+});
+
+// Restore plain Follow instead of Subscribe.
+hook("TFSTwitterRelationship", "superFollowEligibleState", (self, orig) =>
+  pref("restore_follow_button") ? 2 : orig());
+
+// Per-post author controls.
+hook("TTAStatusAuthorView", "setFollowControlHidden:", (self, orig, hidden) =>
+  orig(pref("hide_follow_button") ? true : hidden));
+hook("TTAStatusAuthorView", "_t1_screenshots_modified_setHidden:view:", (self, orig, hidden, view) => {
+  if (pref("hide_message_button") && view && self.messageButton && view.isEqual_(self.messageButton())) {
+    view.setUserInteractionEnabled(false);
+    return orig(true, view);
+  }
+  return orig(hidden, view);
+});
+
+// Hide Grok creation button, refresh prompt and floating compose button.
+hook("T1StandardStatusAskGrokButtonView", "didMoveToWindow", (self, orig) => {
+  orig();
+  if (pref("hide_grok_create")) {
+    self.setHidden(true);
+    self.setUserInteractionEnabled(false);
+  }
+});
+hook("TFNPillControl", "didMoveToWindow", (self, orig) => {
+  orig();
+  if (pref("hide_timeline_prompts")) {
+    self.setHidden(true);
+    self.setAlpha(0);
+    self.setUserInteractionEnabled(false);
+  }
+});
+hook("TFNFloatingActionButton", "didMoveToWindow", (self, orig) => {
+  orig();
+  if (pref("hide_tweet_button")) {
+    self.setHidden(true);
+    self.setAlpha(0);
+    self.setUserInteractionEnabled(false);
+  }
+});
+hook("T1StatusEditedOnXLabelAdapter", "shouldBeVisibleForViewModel:", (self, orig, model) =>
+  pref("hide_made_on_x") ? false : orig(model));
+
+// Hide Spaces/Fleets header.
+hook("T1FleetLineHeaderController", "_t1_shouldShowFleetLine", (self, orig) =>
+  pref("hide_spaces") ? false : orig());
+hook("_TtC14T1TwitterSwift28FleetLineAccessoryController", "isHidden", (self, orig) =>
+  pref("hide_spaces") ? true : orig());
+hook("_TtC14T1TwitterSwift28FleetLineAccessoryController", "accessoryView", (self, orig) =>
+  pref("hide_spaces") ? null : orig());
+
+// Re-run simple visibility preferences when the user changes settings.
+function refreshVisibleControls() {
+  // The native views apply didMoveToWindow on the next layout/window cycle.
+  log("NeoFreeBird preferences updated; reopen X or refresh the relevant view.");
+}
+onPrefs(refreshVisibleControls);
+log("NeoFreeBird feature port loaded");
