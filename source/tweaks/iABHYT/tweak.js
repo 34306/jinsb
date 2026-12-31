@@ -1,8 +1,16 @@
 // iABH YouTube module for jinsb v2.
-// Ad-filter and background-playback hooks adapted from upstream jinsb YouTube Lite.
-// Feed renderer filtering additionally follows the YTLite/YouTube-X renderer approach.
-// Upstream attribution: 34306; ad hook research credits YouTube-X (PoomSmart)
-// and YouMod (Tonwalter888). See the repository's GPL-3.0 license.
+// Ad-filter hooks adapted from upstream jinsb YouTube Lite and YTLite/YouTube-X.
+// Background playback remains independently configurable. See GPL-3.0 license.
+
+const layouts = [
+  "brand_promo", "carousel_footered_layout", "carousel_headered_layout",
+  "eml.expandable_metadata", "feed_ad_metadata", "full_width_portrait_image_layout",
+  "full_width_square_image_layout", "landscape_image_wide_button_layout", "post_shelf",
+  "product_carousel", "product_engagement_panel", "product_item", "shopping_carousel",
+  "shopping_item_card_list", "statement_banner", "square_image_layout",
+  "text_image_button_layout", "text_search_ad", "video_display_full_layout",
+  "video_display_full_buttoned_layout"
+];
 
 const noads = [
   ["YTLocalPlaybackController", "createAdsPlaybackCoordinator", 0],
@@ -14,79 +22,109 @@ const noads = [
   ["MDXSessionImpl", "adPlaying:", 0]
 ].map(([c, sel, value]) => always(c, sel, value));
 
-const layouts = [
-  "brand_promo", "brand_video_shelf", "brand_video_singleton",
-  "carousel_footered_layout", "carousel_headered_layout", "eml.expandable_metadata",
-  "feed_ad_metadata", "full_width_portrait_image_layout", "full_width_square_image_layout",
-  "grid_ads_image_layout", "landscape_image_wide_button_layout", "post_shelf",
-  "product_carousel", "product_engagement_panel", "product_item", "shopping_carousel",
-  "shopping_item_card_list", "statement_banner", "square_image_layout",
-  "text_image_button_layout", "text_search_ad", "video_display_full_layout",
-  "video_display_full_buttoned_layout"
-];
-const noAd = "NOT (SELF.description MATCHES \"(?s).*(" + layouts.join("|") + ").*\")";
-noads.push(
-  filter("YTInnerTubeCollectionViewController", "addSectionsFromArray:", 0, noAd),
-  filter("YTArraySectionViewModel", "initWithEntries:", 0, noAd),
-  filter("YTArraySectionViewModel", "insertEntries:atIndex:", 0, noAd)
-);
-
-// Inspect actual element renderers: some promoted home-feed items are nested
-// inside a section, so the section's own description is not sufficient.
-function descriptionOf(object) {
-  try { return String(object.description()); } catch (_) { return ""; }
-}
 function isAdRenderer(renderer) {
   if (!renderer) return false;
-  const description = descriptionOf(renderer);
-  return layouts.some(layout => description.includes(layout));
-}
-function isAdSection(section) {
   try {
-    const contents = section.contentsArray().array();
-    if (!contents.length) return isAdRenderer(section);
-    return isAdRenderer(contents[0].elementRenderer());
-  } catch (_) {
-    return isAdRenderer(section);
-  }
+    const options = renderer.compatibilityOptions();
+    if (options && options.hasAdLoggingData && options.hasAdLoggingData()) return true;
+  } catch (_) {}
+  try {
+    const description = String(renderer.description());
+    return layouts.some(layout => description.includes(layout));
+  } catch (_) { return false; }
 }
+function removeMatching(array, predicate) {
+  if (!array) return 0;
+  let removed = 0;
+  try {
+    for (let i = array.count() - 1; i >= 0; i--) {
+      const item = array.objectAtIndex_(i);
+      if (predicate(item)) {
+        array.removeObjectAtIndex_(i);
+        removed++;
+      }
+    }
+  } catch (_) {}
+  return removed;
+}
+function sectionHasAd(section) {
+  try {
+    const contents = section.contentsArray();
+    if (contents && contents.count() > 1) {
+      removeMatching(contents, item => {
+        try { return isAdRenderer(item.elementRenderer()); } catch (_) { return false; }
+      });
+    }
+    try {
+      const first = contents.objectAtIndex_(0);
+      if (isAdRenderer(first.elementRenderer())) return true;
+    } catch (_) {}
+  } catch (_) {}
+  return isAdRenderer(section);
+}
+function filterSections(sections) {
+  if (!pref("hide_ads") || !sections) return sections;
+  let removed = 0;
+  try {
+    removed += removeMatching(sections, section => {
+      try {
+        if (section.isKindOfClass_(cls("YTIShelfRenderer"))) {
+          const content = section.content();
+          const horizontal = content.horizontalListRenderer();
+          const items = horizontal.itemsArray();
+          removeMatching(items, item => isAdRenderer(item.elementRenderer()));
+        }
+      } catch (_) {}
+      return sectionHasAd(section);
+    });
+  } catch (_) {}
+  if (removed) log("iABH YouTube: filtered " + removed + " promoted home item(s)");
+  return sections;
+}
+
 hook("YTInnerTubeCollectionViewController", "addSectionsFromArray:", (self, orig, sections) => {
   if (!pref("hide_ads") || !sections) return orig(sections);
-  try {
-    const input = sections.array();
-    const kept = input.filter(section => !isAdSection(section));
-    const removed = input.length - kept.length;
-    if (removed) log("iABH YouTube: filtered " + removed + " promoted home section(s)");
-    return orig(kept);
-  } catch (_) {
-    log("iABH YouTube: home renderer filter fallback");
-    return orig(sections);
+  return orig(filterSections(sections));
+});
+hook("YTInnerTubeCollectionViewController", "displaySectionsWithReloadingSectionControllerByRenderer:", (self, orig, renderer) => {
+  if (pref("hide_ads")) {
+    try {
+      const sections = self.valueForKey_("_sectionRenderers");
+      filterSections(sections);
+    } catch (_) {}
   }
+  orig(renderer);
 });
 
-// Background playback: independent toggle, matching upstream jinsb YouTube Lite.
+// Retain the original broad layout filters as a fallback for section models.
+const predicate = "NOT (SELF.description MATCHES \"(?s).*(" + layouts.join("|") + ").*\")";
+const sectionFilters = [
+  filter("YTArraySectionViewModel", "initWithEntries:", 0, predicate),
+  filter("YTArraySectionViewModel", "insertEntries:atIndex:", 0, predicate)
+];
+
 const background = [
   ["YTIPlayabilityStatus", "isPlayableInBackground", 1],
   ["MLVideo", "playableInBackground", 1]
 ].map(([c, sel, value]) => always(c, sel, value));
 
-// Shorts: the list is an ordered set, which filter() cannot take.
 hook("YTReelDataSource", "setReels:", (self, orig, reels) => {
   if (pref("hide_ads") && reels) {
-    const ads = reels.array().filter(r => {
-      try { return r.isAdVideo(); } catch (_) { return false; }
-    });
-    for (const ad of ads) reels.removeObject_(ad);
-    if (ads.length) log("iABH YouTube: filtered " + ads.length + " Shorts ad(s)");
+    try {
+      const removed = removeMatching(reels, reel => {
+        try { return !!reel.isAdVideo(); } catch (_) { return false; }
+      });
+      if (removed) log("iABH YouTube: filtered " + removed + " Shorts ad(s)");
+    } catch (_) {}
   }
   orig(reels);
 });
 
 function apply() {
-  const adsEnabled = !!pref("hide_ads");
-  for (const turn of noads) turn(adsEnabled);
-  const backgroundEnabled = !!pref("background");
-  for (const turn of background) turn(backgroundEnabled);
+  const enabled = !!pref("hide_ads");
+  for (const turn of noads) turn(enabled);
+  for (const turn of sectionFilters) turn(enabled);
+  for (const turn of background) turn(!!pref("background"));
 }
 apply();
 onPrefs(apply);
