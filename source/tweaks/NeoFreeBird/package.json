@@ -1,0 +1,14 @@
+{
+  "id": "com.xahbx.neofreebird",
+  "name": "NeoFreeBird Features",
+  "version": "0.1.0",
+  "author": "xAHBx; adapted from NeoFreeBird (GPL-3.0)",
+  "section": "Apps",
+  "app": "com.atebits.Tweetie2",
+  "description": "NeoFreeBird-inspired feature switches and promoted-content controls for X.",
+  "prefs": [
+    { "key": "hide_promoted", "title": "Hide promoted content", "kind": "switch", "default": true },
+    { "key": "hide_premium_upsells", "title": "Hide Premium upsells", "kind": "switch", "default": true },
+    { "key": "hide_grok_create", "title": "Hide Grok creation buttons", "kind": "switch", "default": false }
+  ]
+}
