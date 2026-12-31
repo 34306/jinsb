@@ -154,6 +154,7 @@ static NSDictionary *stored(void) {
     for (NSString *k in all) if (ours(k)) m[k] = all[k]; return m;
 }
 void prefs_keep_copy(void) {
+    static BOOL done; if (done) return; done = YES;      // (main thread: the window or a shortcut, whichever is first)
     NSDictionary *copy = [NSDictionary dictionaryWithContentsOfFile:copy_path()], *now = stored(); int restored = 0;
     for (NSString *k in copy) if (ours(k) && !now[k]) { [NSUserDefaults.standardUserDefaults setObject:copy[k] forKey:k]; restored++; }
     rl_log(@"[PREFS] %lu settings stored%@", (unsigned long)now.count, restored ? [NSString stringWithFormat:@", %d more were missing and came back from the copy", restored] : @"");

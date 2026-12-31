@@ -79,7 +79,7 @@ static void set_pref(NSString *key, BOOL on) { [NSUserDefaults.standardUserDefau
 - (void)viewDidLoad { [super viewDidLoad]; self.title = T(@"Settings"); }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 1; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return 2; }
-- (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s { return T(@"After a respring or a crash, jinsb waits for you to tap Inject."); }
+- (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s { return T(@"If SpringBoard crashes during an injection or within a minute after it, jinsb waits for you to tap Inject.\n\nThe Shortcuts app has the action \"Inject\": it starts the tweaks without opening jinsb."); }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
     NSString *key = ip.row == 0 ? kInjectOnLaunch : kReturnHome; cell.textLabel.text = ip.row == 0 ? T(@"Inject on launch") : T(@"Return to Home Screen");
@@ -88,7 +88,10 @@ static void set_pref(NSString *key, BOOL on) { [NSUserDefaults.standardUserDefau
 }
 @end
 
-@implementation MainViewController { UITextView *_tv; BOOL _busy; }
+@implementation MainViewController { UITextView *_tv; BOOL _busy; void (^_done)(void); }
++ (instancetype)shared { static MainViewController *c; static dispatch_once_t once; dispatch_once(&once, ^{ c = [self new]; }); return c; }
+- (BOOL)busy { return _busy; }
+- (void)injectThen:(void (^)(void))done { void (^before)(void) = _done; _done = ^{ if (before) before(); done(); }; [self inject]; }       // (with one already running: called when that one is through)
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title = @"jinsb"; self.view.backgroundColor = UIColor.systemBackgroundColor;
     _tv = [[UITextView alloc] initWithFrame:self.view.bounds]; _tv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -198,6 +201,7 @@ static void set_pref(NSString *key, BOOL on) { [NSUserDefaults.standardUserDefau
             }
         } else app_log("=== done ===");
         dispatch_async(dispatch_get_main_queue(), ^{ self->_busy = NO; UIApplication.sharedApplication.idleTimerDisabled = g_rl_ready && !g_rl_keepalive;
+            void (^done)(void) = self->_done; self->_done = nil; if (done) done();
             if (!g_rl_ready) { set_pref(kUnsettled, NO); return; }       // nothing is holding SpringBoard, so there is nothing to walk back into
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ set_pref(kUnsettled, NO); });       // past this, a relaunch is an ordinary one
             if (g_rl_keepalive && pref_on(kReturnHome) && UIApplication.sharedApplication.applicationState == UIApplicationStateActive)
@@ -206,3 +210,23 @@ static void set_pref(NSString *key, BOOL on) { [NSUserDefaults.standardUserDefau
     });
 }
 @end
+
+extern double g_inj_latest;       // Inject.m
+// The action of the Shortcuts app (Shortcuts.swift): iOS has started the app in the background, without a window.
+void inject_in_background(void (^done)(NSString *why)) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        prefs_keep_copy(); MainViewController *c = MainViewController.shared; BOOL unsettled = pref_on(kUnsettled);
+        if (g_rl_ready) { done(nil); return; }
+        if (unsettled && !c.busy) { app_log("[INJ] shortcut: skipped, the last run ended during or just after an injection"); done(T(@"jinsb was closed during an injection or right after it. Open jinsb and tap Inject.")); return; }
+        app_log("[INJ] shortcut: injecting in the background");
+        UIApplication *app = UIApplication.sharedApplication; __block UIBackgroundTaskIdentifier task = [app beginBackgroundTaskWithName:@"inject" expirationHandler:^{ app_log("[INJ] shortcut: iOS ends the background time"); [app endBackgroundTask:task]; task = UIBackgroundTaskInvalid; }];
+        [c loadViewIfNeeded]; g_inj_latest = CFAbsoluteTimeGetCurrent() + ([NSProcessInfo.processInfo.arguments containsObject:@"late"] ? 1 : 16);
+        [c injectThen:^{
+            g_inj_latest = 0;
+            NSString *why = nil;
+            if (!g_rl_ready) why = T(@"The injection failed. Open jinsb to see the log.");
+            else if (!g_rl_keepalive && app.applicationState == UIApplicationStateBackground) { rl_hooks_remove_all(); why = T(@"iOS does not let jinsb run in the background. Open jinsb instead."); }
+            done(why); if (task != UIBackgroundTaskInvalid) { [app endBackgroundTask:task]; task = UIBackgroundTaskInvalid; }
+        }];
+    });
+}
