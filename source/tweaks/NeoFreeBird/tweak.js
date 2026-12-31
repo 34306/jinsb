@@ -32,7 +32,7 @@ const grokCreateKeys = new Set([
   "grok_imagine_composer_enabled",
   "grok_composer_imagine_is_enabled",
   "grok_composer_attachment_imagine_menu_is_enabled",
-  "grok_timeline_preview_imagine_menu_enabled",
+  "grok_timeline_preview_imagine_menu_is_enabled",
   "grok_timeline_video_imagine_menu_is_enabled",
   "grok_timeline_slideshow_imagine_menu_is_enabled",
   "grok_ios_edit_photo_post_button_enabled",
