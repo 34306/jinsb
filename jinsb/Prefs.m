@@ -65,11 +65,11 @@ static NSDictionary<NSString *, NSArray<NSDictionary *> *> *Schema(void) {
         ],
         @"RealActionButton": @[
             CH(@"single", @"One press", @"Flashlight", @"Nothing", @"As when held", @"Flashlight", @"Camera", @"Silent mode", @"Screenshot", @"Lock", @"ClipLog", @"App", @"Shortcut"),
-            TX(@"singleTarget", @"App or shortcut", @""),
+            row(@"singleTarget", @"App or shortcut", PrefText, @"", @{ @"shortcutsFor": @"single" }),
             CH(@"double", @"Two presses", @"Camera", @"Nothing", @"As when held", @"Flashlight", @"Camera", @"Silent mode", @"Screenshot", @"Lock", @"ClipLog", @"App", @"Shortcut"),
-            TX(@"doubleTarget", @"App or shortcut", @""),
+            row(@"doubleTarget", @"App or shortcut", PrefText, @"", @{ @"shortcutsFor": @"double" }),
             SL(@"timeout", @"Time for the second press (s)", 0.3, 0.2, 1, 0.05),
-            NOTE(@"Holding the button does what is set in iOS. For \"App\" enter the bundle identifier (com.google.ios.youtube), for \"Shortcut\" its name."),
+            NOTE(@"Holding the button does what is set in iOS. For \"App\" enter the bundle identifier (com.google.ios.youtube), for \"Shortcut\" its name, or choose it from the list."),
         ],
         @"ClipLog": @[
             SW(@"images", @"Keep images", YES),
@@ -95,6 +95,7 @@ NSArray<NSDictionary *> *prefs_schema(NSString *tweak) { return !tweak ? nil : S
 static NSString *store_key(NSString *tweak, NSString *key) { return [NSString stringWithFormat:@"pref.%@.%@", tweak, key]; }
 static NSDictionary *find(NSString *tweak, NSString *key) { for (NSDictionary *r in prefs_schema(tweak)) if ([r[@"key"] isEqualToString:key]) return r; return nil; }
 
+NSString *prefs_shortcut_key(NSString *key) { return [key stringByAppendingString:@"ID"]; }
 id prefs_get(NSString *tweak, NSString *key) {
     if (!tweak || !key) return nil;
     return [NSUserDefaults.standardUserDefaults objectForKey:store_key(tweak, key)] ?: find(tweak, key)[@"default"];
@@ -126,7 +127,8 @@ void prefs_set(NSString *tweak, NSString *key, id value) {
     notify(tweak);
 }
 void prefs_reset(NSString *tweak) {
-    for (NSDictionary *r in prefs_schema(tweak)) if ([r[@"key"] length]) [NSUserDefaults.standardUserDefaults removeObjectForKey:store_key(tweak, r[@"key"])];
+    for (NSDictionary *r in prefs_schema(tweak)) if ([r[@"key"] length]) { [NSUserDefaults.standardUserDefaults removeObjectForKey:store_key(tweak, r[@"key"])];
+        if (r[@"shortcutsFor"]) [NSUserDefaults.standardUserDefaults removeObjectForKey:store_key(tweak, prefs_shortcut_key(r[@"key"]))]; }
     notify(tweak);
 }
 

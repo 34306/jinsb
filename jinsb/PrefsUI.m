@@ -11,7 +11,10 @@
 @property (nonatomic, copy) NSString *tweak;
 @end
 
-@implementation TweakPrefsViewController { NSArray<NSDictionary *> *_rows; }
+// The shortcuts, read through SpringBoard (RealActionButton's Tweak.x); on the tweak queue, `done` too.
+extern void rab_shortcuts(__weak id page, void (^done)(NSArray<NSDictionary *> *list)) __attribute__((weak_import));
+
+@implementation TweakPrefsViewController { NSArray<NSDictionary *> *_rows; NSObject *_open; }        // _open: there while the page is on screen
 - (instancetype)initWithTweak:(NSString *)tweak {
     if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) { _tweak = [tweak copy]; _rows = prefs_schema(tweak) ?: @[]; self.title = tweak; }
     return self;
@@ -21,6 +24,8 @@
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:T(@"Defaults") style:UIBarButtonItemStylePlain target:self action:@selector(defaults)];
 }
+- (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; _open = [NSObject new]; }
+- (void)viewDidDisappear:(BOOL)animated { [super viewDidDisappear:animated]; _open = nil; }
 - (void)defaults { [self.view endEditing:YES]; prefs_reset(_tweak); [self.tableView reloadData]; }
 - (NSArray<NSDictionary *> *)settings { return [_rows filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSDictionary *r, id b) { return [r[@"kind"] integerValue] != PrefNote; }]]; }
 - (NSString *)notes { NSMutableArray *a = [NSMutableArray array]; for (NSDictionary *r in _rows) if ([r[@"kind"] integerValue] == PrefNote) [a addObject:T(r[@"title"])]; return [a componentsJoinedByString:@"\n"]; }
@@ -28,6 +33,30 @@
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return [self settings].count; }
 - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s { return [self notes]; }
 static NSString *number_text(double v, double step) { return step >= 1 ? [NSString stringWithFormat:@"%.0f", v] : [NSString stringWithFormat:@"%.1f", v]; }
+static UIAction *message_item(NSString *text) { UIAction *a = [UIAction actionWithTitle:text image:nil identifier:nil handler:^(UIAction *act) {}]; a.attributes = UIMenuElementAttributesDisabled; return a; }
+// The button beside a text that names a shortcut. Its menu is read each time it opens. The colour is the shortcut's own:
+// it tells two with the same name apart.
+- (UIButton *)shortcutsButton:(NSString *)key field:(UITextField *)field {
+    NSString *tweak = _tweak, *idKey = prefs_shortcut_key(key); __weak typeof(self) me = self; __weak UITextField *shown = field;
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem]; [button setImage:[UIImage systemImageNamed:@"list.bullet"] forState:UIControlStateNormal]; button.accessibilityLabel = T(@"Choose a shortcut"); button.showsMenuAsPrimaryAction = YES;
+    button.menu = [UIMenu menuWithChildren:@[[UIDeferredMenuElement elementWithUncachedProvider:^(void (^show)(NSArray<UIMenuElement *> *)) {
+        TweakPrefsViewController *page = me; __weak id open = page ? page->_open : nil;
+        if (!g_rl_ready || !&rab_shortcuts) { show(@[message_item(T(@"Tap Inject first, then choose a shortcut here."))]); return; }
+        dispatch_async(rl_tweak_queue(), ^{ rab_shortcuts(open, ^(NSArray<NSDictionary *> *list) { dispatch_async(dispatch_get_main_queue(), ^{
+            if (!list.count) { show(@[message_item(list ? T(@"There are no shortcuts yet.") : T(@"The shortcuts could not be read."))]); return; }
+            NSString *now = prefs_get(tweak, idKey); NSMutableArray *items = [NSMutableArray array];
+            for (NSDictionary *s in [list sortedArrayUsingDescriptors:@[[NSSortDescriptor sortDescriptorWithKey:@"name" ascending:YES selector:@selector(localizedStandardCompare:)]]]) {
+                NSString *name = s[@"name"], *identifier = s[@"id"]; uint32_t c = (uint32_t)[s[@"color"] longLongValue]; BOOL chosen = [identifier isEqualToString:now];
+                UIColor *color = [UIColor colorWithRed:(c >> 24) / 255.0 green:(c >> 16 & 255) / 255.0 blue:(c >> 8 & 255) / 255.0 alpha:1];
+                UIAction *a = [UIAction actionWithTitle:name image:[[UIImage systemImageNamed:@"square.fill"] imageWithTintColor:color renderingMode:UIImageRenderingModeAlwaysOriginal] identifier:nil
+                                                handler:^(UIAction *act) { prefs_set(tweak, key, name); prefs_set(tweak, idKey, identifier); shown.text = name; }];
+                a.state = chosen ? UIMenuElementStateOn : UIMenuElementStateOff; [items addObject:a];
+                if (chosen && ![name isEqualToString:prefs_get(tweak, key)]) { prefs_set(tweak, key, name); shown.text = name; }       // renamed since
+            }
+            show(items); }); }); });
+    }]]];
+    return button;
+}
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
     NSDictionary *r = [self settings][ip.row]; NSString *key = r[@"key"]; PrefKind kind = [r[@"kind"] integerValue]; id value = prefs_get(_tweak, key);
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
@@ -61,6 +90,10 @@ static NSString *number_text(double v, double step) { return step >= 1 ? [NSStri
         field.returnKeyType = UIReturnKeyDone; field.clearButtonMode = UITextFieldViewModeWhileEditing; field.delegate = self; field.textColor = UIColor.secondaryLabelColor;
         [field addAction:[UIAction actionWithHandler:^(UIAction *a) { UITextField *f = a.sender; prefs_set(tweak, key, f.text.length ? f.text : nil); if (!f.text.length) f.text = [prefs_get(tweak, key) description]; }] forControlEvents:UIControlEventEditingDidEnd];
         cell.accessoryView = field;
+        if (r[@"shortcutsFor"]) [field addAction:[UIAction actionWithHandler:^(UIAction *a) { prefs_set(tweak, prefs_shortcut_key(key), nil); }] forControlEvents:UIControlEventEditingChanged];       // a typed name counts as typed
+        if ([prefs_get(tweak, r[@"shortcutsFor"]) isEqual:@"Shortcut"]) {
+            UIButton *list = [self shortcutsButton:key field:field]; UIView *both = [[UIView alloc] initWithFrame:field.frame];
+            field.frame = CGRectMake(0, 0, 152, 34); list.frame = CGRectMake(156, 0, 34, 34); [both addSubview:field]; [both addSubview:list]; cell.accessoryView = both; }
     } else if (kind == PrefChoice) {
         // a pop-up button: the options as a menu, the chosen one as its title
         NSMutableArray *items = [NSMutableArray array]; NSString *now = [value description];
