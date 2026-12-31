@@ -59,7 +59,9 @@ static NSDictionary<NSString *, NSArray<NSDictionary *> *> *Schema(void) {
             SW(@"hideLabels", @"Hide icon names on the home screen", YES),
             SW(@"hideLabelsFolders", @"Hide icon names in folders", YES),
             SW(@"hideLabelsAppLibrary", @"Hide icon names in the App Library", YES),
-            NOTE(@"These three take effect at the next injection. Everything else is set in Atria's own editor on the home screen."),
+            SW(@"showWelcome", @"Welcome text on the first page", YES),
+            SW(@"showWeatherIcon", @"Weather icon next to the welcome text", YES),
+            NOTE(@"These take effect at the next injection. Everything else is set in Atria's own editor on the home screen."),
         ],
         @"RealActionButton": @[
             CH(@"single", @"One press", @"Flashlight", @"Nothing", @"As when held", @"Flashlight", @"Camera", @"Silent mode", @"Screenshot", @"Lock", @"ClipLog", @"App", @"Shortcut"),
