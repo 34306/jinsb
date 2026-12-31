@@ -104,10 +104,17 @@ function installSwitchHooks(className) {
 installSwitchHooks("TFSFeatureSwitches");
 installSwitchHooks("TFSInstrumentedFeatureSwitches");
 
-// NFB's direct promoted-content gate.
-hook("TFNTwitterAPICommandContext", "allowPromotedContent", (self, orig) =>
-  pref("hide_promoted") ? false : orig()
-);
+// NFB v7's verified card-level promoted-content gate.
+// This is the same class/selector used by NFB's Ads.x. It hides promoted
+// status cards in standard timelines without guessing at API-context methods.
+hook("TFNTwitterStatus", "isCardHidden", (self, orig) => {
+  if (pref("hide_promoted")) {
+    try {
+      if (self.isPromoted()) return true;
+    } catch (e) {}
+  }
+  return orig();
+});
 
 // Hide the blue verification badge while retaining other badge types.
 for (const name of ["TFSTwitterUser", "TFSTwitterUserSource", "TFSTwitterTypeaheadUser"]) {
