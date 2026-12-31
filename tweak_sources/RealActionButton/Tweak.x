@@ -15,6 +15,12 @@
 - (void)setRingerMuted:(BOOL)muted withFeedback:(BOOL)feedback reason:(id)reason clientType:(unsigned)type;
 - (void)takeScreenshot; - (void)_simulateLockButtonPress;
 - (BOOL)launchApplicationWithIdentifier:(NSString *)identifier suspended:(BOOL)suspended;
+- (id)initWithInput:(id)input presentationMode:(NSUInteger)mode; - (void)setRunSource:(NSString *)source;
+- (id)initWithTitle:(NSString *)title body:(NSString *)body; - (void)activateAlertItem:(id)item;
+@end
+@interface WFWorkflowRunnerClient : NSObject
+- (id)initWithDescriptor:(id)descriptor runRequest:(id)request delegateQueue:(id)queue;
+- (void)setDelegate:(id)delegate; - (void)start; - (BOOL)isRunning;
 @end
 
 static BOOL rabHolding, rabReplaying, rabSetUp;     // the button is held; iOS's own action is running
@@ -30,7 +36,39 @@ static void rabSystemAction(void) {         // the whole press, as if the button
     @try { [b performActionsForButtonDown:e]; [b performActionsForButtonLongPress:e]; [b performActionsForButtonUp:e]; } @catch (NSException *x) { NSLog(@"[RealActionButton] system action: %@", x); }
     rabReplaying = NO;
 }
-static void rabPerform(int action, NSString *what) {
+// A shortcut runs in the background, as from iOS's own Action button setting: VoiceShortcutClient's runner, which
+// SpringBoard uses for it. The runner keeps itself alive until the shortcut has ended.
+static WFWorkflowRunnerClient *rabRuns[2];          // the last run of "One press" and of "Two presses"
+@interface RABRunDelegate : NSObject @end
+@implementation RABRunDelegate
+- (void)workflowRunnerClient:(id)client didFinishRunningWorkflowWithError:(NSError *)error cancelled:(BOOL)cancelled {
+    if (!error) return;
+    NSLog(@"[RealActionButton] shortcut: %@", error);
+    if (error.code != 1 || ![error.domain isEqualToString:@"WFBackgroundShortcutRunnerErrorDomain"]) return;      // it ran: iOS tells about its failure itself
+    // (without the shortcut's name: the lock screen shows alerts too)
+    NSString *body = [NSString stringWithFormat:@"Check the name for \"%@\" in the settings of RealActionButton. Only one shortcut may have this name.", client == rabRuns[1] ? @"Two presses" : @"One press"];
+    dispatch_async(dispatch_get_main_queue(), ^{ [[objc_getClass("SBAlertItemsController") sharedInstance] activateAlertItem:[[objc_getClass("SBDismissOnlyAlertItem") alloc] initWithTitle:@"Shortcut not found" body:body]]; });
+}
+@end
+static WFWorkflowRunnerClient *rabRunner(NSString *name) {      // nil: this iOS has no such runner
+    static RABRunDelegate *delegate; if (!delegate) delegate = [RABRunDelegate new];        // (the runner does not keep it)
+    @try {
+        // The delegate's method is code of this app, which only SpringBoard's main thread can call; the runner's own queue is another thread.
+        id queue = [[objc_getClass("NSOperationQueue") mainQueue] underlyingQueue]; if (!queue) return nil;
+        id request = [[objc_getClass("WFWorkflowRunRequest") alloc] initWithInput:nil presentationMode:1]; [request setRunSource:@"action-button"];
+        id descriptor = [[objc_getClass("WFWorkflowDatabaseRunDescriptor") alloc] initWithName:name]; if (!request || !descriptor) return nil;
+        WFWorkflowRunnerClient *client = [[objc_getClass("WFWorkflowRunnerClient") alloc] initWithDescriptor:descriptor runRequest:request delegateQueue:queue];
+        [client setDelegate:delegate]; return [client respondsToSelector:@selector(start)] ? client : nil;
+    } @catch (NSException *e) { NSLog(@"[RealActionButton] runner: %@", e); return nil; }
+}
+static void rabShortcut(NSString *name, BOOL two) {
+    if ([rabRuns[two] isRunning]) { NSLog(@"[RealActionButton] the shortcut is still running"); return; }
+    if ((rabRuns[two] = rabRunner(name))) { [rabRuns[two] start]; return; }
+    NSLog(@"[RealActionButton] no runner for shortcuts: opening the Shortcuts app");
+    name = [name stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
+    [[UIApplication sharedApplication] openURL:[NSURL URLWithString:[@"shortcuts://run-shortcut?name=" stringByAppendingString:name]] options:@{} completionHandler:nil];
+}
+static void rabPerform(int action, NSString *what, BOOL two) {
     id app = [UIApplication sharedApplication];
     switch (action) {
         case A_SYSTEM: rabSystemAction(); break;
@@ -41,15 +79,13 @@ static void rabPerform(int action, NSString *what) {
         case A_LOCK: [app _simulateLockButtonPress]; break;
         case A_CLIPLOG: notify_post("com.34306.cliplog.toggle"); break;
         case A_APP: if (what.length) [app launchApplicationWithIdentifier:what suspended:NO]; break;
-        case A_SHORTCUT: if (what.length) {
-            NSString *name = [what stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
-            [app openURL:[NSURL URLWithString:[@"shortcuts://run-shortcut?name=" stringByAppendingString:name]] options:@{} completionHandler:nil]; } break;
+        case A_SHORTCUT: if (what.length) rabShortcut(what, two); break;
     }
 }
 static void rabFire(int presses) {
     BOOL two = presses > 1; int action = rl_pref_choice(RAB, two ? "double" : "single"); NSString *what = rl_pref_string(RAB, two ? "doubleTarget" : "singleTarget");
     NSLog(@"[RealActionButton] %d press(es): action %d", presses, action);
-    @try { rabPerform(action, what); } @catch (NSException *e) { NSLog(@"[RealActionButton] action %d: %@", action, e); }
+    @try { rabPerform(action, what, two); } @catch (NSException *e) { NSLog(@"[RealActionButton] action %d: %@", action, e); }
 }
 static void rabPressed(void) {
     unsigned turn = ++rabTurn; rabPresses++;
