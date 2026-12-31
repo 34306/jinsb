@@ -1,8 +1,8 @@
 {
   "id": "com.iabdullahhb.youtubeadblock",
   "name": "iABH YouTube",
-  "version": "0.1.2",
-  "author": "iabdullahhb; adapted from jinsb YouTube Lite (GPL-3.0)",
+  "version": "0.1.3",
+  "author": "iabdullahhb; adapted from jinsb YouTube Lite and YTLite/YouTube-X (GPL-3.0)",
   "section": "Apps",
   "app": "com.google.ios.youtube",
   "description": "YouTube ad filtering and optional background playback.",
