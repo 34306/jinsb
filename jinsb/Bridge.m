@@ -649,9 +649,9 @@ int rl_start(void) {
     static pthread_t t; if (g_inj_excname) pthread_create(&t, NULL, rl_hook_thread_main, NULL);        // (the keyboard: calls, no hooks)
     g_rl_ready = 1;
 #ifdef RL_APP_ENGINE        // only scripts run in an app; the compiled tweaks are SpringBoard's
-    rl_hooks_install_pending();
+    rl_hooks_install_pending(); script_adopt();
 #else
-    rl_leftovers_clean(); rl_hooks_install_pending(); rl_tweaks_start();
+    rl_leftovers_clean(); rl_hooks_install_pending(); script_adopt(); rl_tweaks_start();
 #endif
     script_start_all(); return 0;
 }

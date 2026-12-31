@@ -50,9 +50,18 @@ In the Apps tab: choose the app and tap Inject. It lasts until the app is closed
 
 A source of your own: `source_template/`.
 
+## Keeping the tweaks running
+
+Tweaks from sources are scripts. Once started they live in SpringBoard itself, or in the app they are for, and need jinsb no more: they go on when it is closed, until a respring, a restart or the end of that app. The next Inject finds them there and carries on with them. "Stay without jinsb" (the gear on the Log tab, on at first) turns that off; a script this does not work for runs in jinsb, like the rest.
+
+The tweaks that are part of jinsb run inside jinsb: they stop when it is closed. And no tweak outlives a respring.
+
+How it works is at the top of `jinsb/resident.js` and of `jinsb/Resident.m`.
+
 ## Build
 
     TEAM=<team id> BID=<bundle id> ./build.sh
+    tools/make_stay.py                                                      # before a build in Xcode: jinsb/stay.json (build.sh does it)
     tools/make_fat.sh build/Build/Products/Debug-iphoneos/jinsb.app out     # one app for every device
 
 ## Licence

@@ -144,6 +144,10 @@
 "The injection failed. Open jinsb to see the log." = "注入失败。请打开 jinsb 查看日志。";
 "iOS does not let jinsb run in the background. Open jinsb instead." = "iOS 不允许 jinsb 在后台运行。请直接打开 jinsb。";
 "Starts the tweaks without opening jinsb." = "无需打开 jinsb 即可启动插件。";
+"Tweaks from sources" = "来自源的插件";
+"Stay without jinsb" = "关闭 jinsb 后继续运行";
+"These tweaks are scripts. Once started they live in SpringBoard, or in the app they are for, and go on when jinsb is closed. They end with a respring, a restart, or the end of that app. Tweaks that are part of jinsb still need it. A change here counts from the next time the tweaks are started." = "这些插件是脚本。启动后，它们驻留在 SpringBoard 或对应的 App 中，关闭 jinsb 后仍会继续运行；注销、重新启动 iPhone 或该 App 结束时才会停止。jinsb 自带的插件仍然需要 jinsb。此处的更改从下次启动插件时生效。";
+"Keep this app open in the background: closing it removes the tweaks that run in jinsb, and a respring removes all of them." = "请让本应用保持在后台：关闭应用后在 jinsb 中运行的插件会失效，注销后所有插件都会失效。";
 "Look" = "外观";
 "Black" = "黑色";
 "Picture" = "图片";

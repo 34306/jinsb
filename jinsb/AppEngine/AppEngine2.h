@@ -164,6 +164,15 @@
 #define rl_remote_class ae2_rl_remote_class
 #define rl_remote_class_is_standin ae2_rl_remote_class_is_standin
 #define rl_remote_class_is_tweak ae2_rl_remote_class_is_tweak
+#define rl_resident_adopt ae2_rl_resident_adopt
+#define rl_resident_builtin ae2_rl_resident_builtin
+#define rl_resident_eval ae2_rl_resident_eval
+#define rl_resident_has ae2_rl_resident_has
+#define rl_resident_is_active ae2_rl_resident_is_active
+#define rl_resident_set_active ae2_rl_resident_set_active
+#define rl_resident_start ae2_rl_resident_start
+#define rl_resident_stop ae2_rl_resident_stop
+#define rl_resident_wanted ae2_rl_resident_wanted
 #define rl_scratch ae2_rl_scratch
 #define rl_screenshot ae2_rl_screenshot
 #define rl_screenshot_display ae2_rl_screenshot_display
@@ -186,6 +195,7 @@
 #define rl_tweaks_start ae2_rl_tweaks_start
 #define rl_twin_remote ae2_rl_twin_remote
 #define rl_when_app_gone ae2_rl_when_app_gone
+#define script_adopt ae2_script_adopt
 #define script_eval ae2_script_eval
 #define script_is_running ae2_script_is_running
 #define script_set_active ae2_script_set_active
