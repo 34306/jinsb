@@ -1,0 +1,36 @@
+{
+  "name": "xAHBx NeoFreeBird",
+  "description": "NeoFreeBird-inspired feature port for the official X app, adapted for jinsb v2.",
+  "packages": [
+    {
+      "id": "com.xahbx.neofreebird",
+      "name": "NeoFreeBird Features",
+      "version": "0.1.0",
+      "author": "xAHBx; adapted from NeoFreeBird (GPL-3.0)",
+      "section": "Apps",
+      "app": "com.atebits.Tweetie2",
+      "description": "NeoFreeBird-inspired feature switches and promoted-content controls for X.",
+      "prefs": [
+        {
+          "key": "hide_promoted",
+          "title": "Hide promoted content",
+          "kind": "switch",
+          "default": true
+        },
+        {
+          "key": "hide_premium_upsells",
+          "title": "Hide Premium upsells",
+          "kind": "switch",
+          "default": true
+        },
+        {
+          "key": "hide_grok_create",
+          "title": "Hide Grok creation buttons",
+          "kind": "switch",
+          "default": false
+        }
+      ],
+      "script": "// NeoFreeBird-inspired X feature port for jinsb v2.\n// Adapted from NeoFreeBird/app (GPL-3.0). This is a JS port, not a binary NFB injection.\n// Hooks and feature-switch names must be checked against the installed X build.\n\nconst premiumUpsellKeys = new Set([\n  \"ios_profile_analytics_upsell_enabled\",\n  \"ios_profile_analytics_upsell_possible_enabled\",\n  \"ios_profile_upgrade_upsell_enabled\",\n  \"ios_profile_upgrade_upsell_swapper_enabled\",\n  \"ios_profile_visitor_upsell_enabled\",\n  \"subscriptions_upsells_get_verified_profile\",\n  \"subscriptions_upsells_reply_boost_enabled\",\n  \"subscriptions_upsells_reply_boost_popup_enabled\",\n  \"subscriptions_upsells_post_analytics_enabled\",\n  \"subscriptions_upsells_creator_support_post_conversation_enabled\",\n  \"longform_notetweets_composer_upsell_enabled\",\n  \"longform_notetweets_composer_auto_upsell_enabled\",\n  \"subscriptions_cta_on_replies_enabled\",\n  \"super_follow_upsell_sticky_button_enabled\",\n  \"subscriptions_new_paywall_enabled\",\n  \"subscriptions_offers_promotional_enabled\",\n  \"subscriptions_gifting_premium_enabled\",\n  \"subscriptions_gifting_premium_intro_copy_enabled\",\n  \"subscriptions_ios_download_to_offline_upsell_enabled\",\n  \"ios_notifications_blue_verified_introductory_offer_visible\",\n  \"ios_notifications_blue_verified_introductory_offer_prefix_visible\",\n  \"dash_items_download_grok_enabled\"\n]);\n\nconst grokCreateKeys = new Set([\n  \"ios_composer_grok_button_enabled\",\n  \"grok_imagine_composer_enabled\",\n  \"grok_composer_imagine_is_enabled\",\n  \"grok_composer_attachment_imagine_menu_is_enabled\",\n  \"grok_timeline_preview_imagine_menu_is_enabled\",\n  \"grok_timeline_video_imagine_menu_is_enabled\",\n  \"grok_timeline_slideshow_imagine_menu_is_enabled\",\n  \"grok_ios_edit_photo_post_button_enabled\",\n  \"grok_ios_imagine_cta_focal_enabled\",\n  \"grok_ios_imagine_cta_reply_enabled\",\n  \"grok_ios_imagine_cta_timeline_enabled\",\n  \"grok_ios_imagine_cta_profile_enabled\",\n  \"grok_immersive_create_own_button_enabled\"\n]);\n\nfunction overridden(key) {\n  const k = String(key);\n  if (pref(\"hide_premium_upsells\") && premiumUpsellKeys.has(k)) return false;\n  if (pref(\"hide_grok_create\") && grokCreateKeys.has(k)) return false;\n  if (pref(\"hide_promoted\") && (\n      k === \"ssp_ads_spotlight\" ||\n      k === \"ssp_ads_spotlight_client_only_integration\" ||\n      k === \"ssp_ads_spotlight_client_only_integration_preload\" ||\n      k === \"ssp_ads_home_enabled\" ||\n      k === \"ssp_ads_home_client_only_integration\" ||\n      k === \"ssp_ads_profile\" ||\n      k === \"ssp_ads_profile_client_only_integration_enabled\" ||\n      k === \"ssp_ads_immersive\" ||\n      k === \"ssp_ads_immersive_client_only_integration\" ||\n      k === \"ssp_ads_tweet_details\" ||\n      k === \"ssp_ads_tweet_details_client_only_integration\"\n  )) return false;\n  return null;\n}\n\nfunction installSwitchHooks(className) {\n  for (const selector of [\"boolForKey:\", \"unsafePeekBoolForKey:\"]) {\n    hook(className, selector, (self, orig, key) => {\n      const value = overridden(key);\n      return value === null ? orig(key) : value;\n    });\n  }\n  for (const selector of [\"integerForKey:\", \"unsafePeekIntegerForKey:\"]) {\n    hook(className, selector, (self, orig, key) => {\n      const value = overridden(key);\n      return value === null ? orig(key) : (value ? 1 : 0);\n    });\n  }\n  hook(className, \"numberForKey:\", (self, orig, key) => {\n    const value = overridden(key);\n    return value === null ? orig(key) : (value ? 1 : 0);\n  });\n  hook(className, \"rawValueForKey:\", (self, orig, key) => {\n    const value = overridden(key);\n    return value === null ? orig(key) : (value ? 1 : 0);\n  });\n}\n\ninstallSwitchHooks(\"TFSFeatureSwitches\");\ninstallSwitchHooks(\"TFSInstrumentedFeatureSwitches\");\n\nhook(\"TFNTwitterAPICommandContext\", \"allowPromotedContent\", (self, orig) =>\n  pref(\"hide_promoted\") ? false : orig()\n);\n\nlog(\"NFB feature port loaded\");\n"
+    }
+  ]
+}
