@@ -1,40 +1,39 @@
-# BHTwitterX on jinsb v2
+# NeoFreeBird features on jinsb v2
 
-This branch is based on upstream `34306/jinsb` commit
-`83559cc1d66def7ddd465d0cb57798d9bd9bd337` and keeps the upstream
-`source/tweaks/XLite` app tweak as the first working X target.
+This branch is a JavaScript compatibility port of selected features from
+[NeoFreeBird](https://github.com/NeoFreeBird/app), not the upstream X Lite
+starter tweak.
 
-## Target app
+## Current X target
 
 - App Store X bundle identifier: `com.atebits.Tweetie2`
-- Upstream X Lite package: `com.34306.xlite`
-- Initial feature: remove promoted items from X timelines, search and replies.
+- Port package: `com.xahbx.neofreebird`
+- Runtime: jinsb v2 Apps injection and JavaScript hooks.
 
-The X Lite implementation is retained with its upstream attribution. It is
-JavaScript for jinsb v2's Apps injection system; it is not a Logos tweak and
-must not be passed through the old `tools/add_tweak.sh` pipeline.
+## Features in this first port
 
-## Build
+- Hide promoted content using NFB's `TFNTwitterAPICommandContext`
+  `allowPromotedContent` gate and selected ad feature-switch keys.
+- Hide Premium / verification upsell feature switches.
+- Optionally hide Grok creation feature switches.
 
-The `Build jinsb app source` GitHub Actions workflow runs on Ubuntu. It
-validates the source with `tools/make_source.py`, creates both hosted and
-inline source formats, and uploads the `jinsb-app-source` artifact.
+The feature names and class/selector seams are derived from NeoFreeBird v7.
+They are not yet confirmed against every App Store X build. The JavaScript
+bridge's `hook` callbacks run on the main thread, so feature-switch reads
+made on other threads may still pass through unchanged. This port is
+therefore an initial compatibility layer, not a complete replacement for
+NFB's native Logos tweak.
 
-This is a source-package build, not a signed IPA or a replacement jinsb app.
-The tweak still has to be installed/injected by a compatible jinsb build on
-the device. No claim is made that the hooks have been tested against every
-current X version.
+## Build and artifact
 
-## Next compatibility work
+The `Build jinsb app source` workflow validates the package and produces
+hosted and inline source formats. It does not produce a signed IPA, a dylib,
+or a jailbreak DEB. Installation requires a compatible jinsb v2 runtime and
+device-side injection into the App Store X app.
 
-Additional BHTwitter features should be ported as separate jinsb JavaScript
-app tweaks, using the documented `hook`, `always`, `filter`, and
-feature-inspection commands. Do not copy Logos/Objective-C hooks verbatim:
-their class names, selectors and runtime assumptions must be validated in
-the target X build first.
+## Attribution and license
 
-## License and attribution
-
-The upstream X Lite code identifies NeoFreeBird's work as GPL-3.0. Keep the
-original attribution and comply with the applicable license when modifying
-or redistributing it.
+The feature logic is adapted from NeoFreeBird by NeoFreeBird and is subject
+to GPL-3.0. The original project is available at
+https://github.com/NeoFreeBird/app. Changes in this repository are marked as
+a separate JavaScript port; they are not the original NeoFreeBird binary.
