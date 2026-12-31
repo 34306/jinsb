@@ -1588,7 +1588,7 @@ Lloh153:
 	mov	x20, x0
 	mov	x0, x19
 	mov	x1, x20
-	bl	_dispatch_source_set_event_handler
+	bl	_jinsb_timer_handler
 	mov	x0, x20
 	bl	_objc_release
 	ldr	x0, [x21, _nhTimer@PAGEOFF]
@@ -2701,7 +2701,7 @@ Ltmp151:
 	mov	x20, x0
 	mov	x0, x19
 	mov	x1, x20
-	bl	_dispatch_source_set_event_handler
+	bl	_jinsb_timer_handler
 Ltmp152:
 	mov	x0, x20
 	bl	_objc_release
