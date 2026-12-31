@@ -658,6 +658,16 @@ int rl_keepalive(void) {
     }
 }
 static uint64_t c_retained(const char *fn, uint64_t a0, uint64_t a1) { uint8_t f[RL_FRAME] = {0}, r[RL_FRAME] = {0}; RL_X(f, 0) = a0; RL_X(f, 1) = a1; return rl_raw(pump_fn(fn), f, RL_FRAME, r, 1) ? 0 : RL_X(r, 0); }
+#ifndef RL_APP_ENGINE
+// An app's icon as SpringBoard has it, written as PNG (this app's own request gets the blank icon).
+int rl_app_icon(NSString *bundle, NSString *path) {
+    if (!g_rl_ready || !pump_sym("UIImagePNGRepresentation") || !(rl_m(rl_class("UIImage"), "respondsToSelector:", 1, rl_sel("_applicationIconImageForBundleIdentifier:format:")) & 1)) return -1;
+    NSMutableArray *owned = [NSMutableArray array]; uint64_t ok = 0;
+    uint64_t img = rl_m_retained(rl_class("UIImage"), "_applicationIconImageForBundleIdentifier:format:", 2, rl_export(bundle, owned), 2ull), data = img ? c_retained("UIImagePNGRepresentation", img, 0) : 0;
+    if (data) { ok = rl_m(data, "writeToFile:atomically:", 2, rl_export(path, owned), 1ull) & 1; rl_release_later(data); }
+    if (img) rl_release_later(img); rl_release_owned(owned); return ok ? 0 : -1;
+}
+#endif
 int rl_screenshot(NSString *path) {
     if (!pump_sym("_UICreateScreenUIImage") || !pump_sym("UIImagePNGRepresentation")) { rl_log(@"[BRIDGE] screenshot: UIKit functions missing"); return -1; }
     uint64_t img = rl_c("_UICreateScreenUIImage", 0); if (!img) { rl_log(@"[BRIDGE] screenshot: no image"); return -1; }

@@ -11,6 +11,7 @@
 //   x <receiver> <sel> [args]..  messages, left to right: receiver = a class name or $n (an earlier result);
 //                                arguments: 12  1.5  "text"  nil  $n  @sel:name:  {x,y,w,h}   Result -> $n
 #import "AppInject.h"
+#import "Sources.h"
 #import <UIKit/UIKit.h>
 #import "Bridge.h"
 #include <objc/runtime.h>
@@ -137,6 +138,8 @@ void rl_cmd_loop(void) {
                     else if ([t[0] isEqualToString:@"tweak"] && t.count > 2) { BOOL on = [t[2] isEqualToString:@"on"];      // a source tweak's switch
                         rl_tweak_set(t[1], on); tweak_script_set_active(t[1], on); }
                     else if ([t[0] isEqualToString:@"uninstall"] && t.count > 1) { extern void sources_uninstall(NSString *); sources_uninstall(t[1]); }
+                    else if ([t[0] isEqualToString:@"install"] && t.count > 1) { NSDictionary *p = sources_available_package(t[1]); if (!p) rl_log(@"[CMD]   no source has %@", t[1]);
+                        else sources_install(p, ^(NSString *error) { rl_log(@"[CMD]   install: %@", error ?: @"ok"); }); }
                     else if ([t[0] isEqualToString:@"methods"] && t.count > 1) cmd_methods(t[1], t.count > 2 ? t[2] : nil);
                     else if ([t[0] isEqualToString:@"ivars"] && t.count > 1) cmd_ivars(t[1], t.count > 2 ? t[2] : nil);
                     else if ([t[0] isEqualToString:@"classes"] && t.count > 1) cmd_classes(t[1]);

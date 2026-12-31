@@ -38,6 +38,22 @@ do not hook methods that run thousands of times a second. Blocks cannot be passe
 A method can take at most 8 whole-number and 8 floating-point arguments. With the tweak switched off its hooks
 stay but only pass the call on.
 
+## A tweak for an app
+
+Put `"app": "<bundle id>"` in `package.json`, for example `"app": "com.facebook.Facebook"`. The tweak then runs in that
+app instead of SpringBoard: it is listed in the Apps tab, where the user chooses the app and taps Inject. Everything
+above works the same way on the app's objects. It lasts until the app is closed. A complete example is
+[FacebookPlusLite](../source/tweaks/FacebookPlusLite).
+
+`always("Name", "selector:", 0)` makes a method do nothing and return 0 / `NO` / `nil`, or 1 / `YES` with `1`. It works
+on every thread and costs nothing, so prefer it when no decision is needed. It returns a function: `turn(false)` gives
+the original back, `turn(true)` replaces it again. A `hook` is only called for the main thread; on other threads the
+original runs.
+
+To look around in an app, launch jinsb with `inject cmd` and write these lines into `Documents/rl_cmd.txt`:
+`apps` (the bundle ids), `enter <bundle id>`, `app <code>` (JavaScript in that app), `apphooks` (calls and time per
+hook). `cls("Name")._shortMethodDescription()` lists the methods of a class, `obj._ivarDescription()` its variables.
+
 ## package.json
 
 `id` (letters, digits, `.`, `-`, `_`; it never changes), `name`, `version`, and optionally `author`,

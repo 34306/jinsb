@@ -63,6 +63,7 @@
 #define rl_NSStringFromClass ae1_rl_NSStringFromClass
 #define rl_UIImageJPEGRepresentation ae1_rl_UIImageJPEGRepresentation
 #define rl_UIImagePNGRepresentation ae1_rl_UIImagePNGRepresentation
+#define rl_app_icon ae1_rl_app_icon
 #define rl_args_out ae1_rl_args_out
 #define rl_args_out_done ae1_rl_args_out_done
 #define rl_as_proxy ae1_rl_as_proxy

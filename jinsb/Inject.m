@@ -504,11 +504,24 @@ static int target_alert(void) {
     return 1;       // not the SpringBoard engine: nothing else is started
 }
 
+// iPhones whose system binaries are arm64e.x1 (CPU subtype 12) give a plain arm64e app a shared cache of its own, at
+// another address than SpringBoard's: every call would land in the wrong place, SpringBoard dies and the phone panics
+// (2026-12-31 09:27). So the slice this app runs as is compared with the system's before anything is written.
+static uint32_t file_subtype(const char *path) {
+    uint32_t h[3] = {0}; int fd = open(path, O_RDONLY); if (fd < 0) return 0; ssize_t n = read(fd, h, sizeof h); close(fd);
+    return n == sizeof h && h[0] == MH_MAGIC_64 ? h[2] & 0xffffff : 0;
+}
+static int slice_ok(void) {
+    extern const struct mach_header_64 _mh_execute_header; uint32_t mine = _mh_execute_header.cpusubtype & 0xffffff, sys = 0;
+    for (const char *const *p = (const char *const []){ "/System/Library/CoreServices/SpringBoard.app/SpringBoard", "/System/Library/PreferenceBundles/AccessibilitySettings.bundle/AccessibilitySettings", "/usr/libexec/sharingd", "/usr/lib/dyld", NULL }; *p && !sys; p++) sys = file_subtype(*p);
+    L(@"[INJ] this app runs as arm64e subtype %u, the system as %u", mine, sys); return !sys || sys == mine;
+}
 static int bootstrap_main(void) {
     g_t0 = CFAbsoluteTimeGetCurrent(); g_writes = 0; g_kerr = 0;
 #if !__has_feature(ptrauth_calls)
     CHECK(0, "the app must be built for arm64e");
 #endif
+    CHECK(slice_ok(), "this copy of jinsb lacks the arm64e.x1 part this iPhone needs: your signing tool removed it, use another one");
     uint8_t w[WIN]; uint64_t q[3];
     // This task's port table moves when it grows (port_of): make it grow now, to a size the session will not exceed.
     { enum { NP = 2048 }; static mach_port_t ps[NP]; for (int i = 0; i < NP; i++) if (mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, &ps[i])) ps[i] = 0;
@@ -659,13 +672,16 @@ static int bootstrap_main(void) {
     // so it goes in with one atomic store while the thread may be running.
     { uint64_t M = X + O->i_th_mutex, E = X + O->i_th_excinfo, lo = E - 0x20; static const uint8_t z[24];
       if (kr(lo, w, WIN)) return -1; const uint8_t *m = w + (M - lo);
-      CHECK(!memcmp(w + 0x20, z, 24) && !(*(uint32_t *)(m - 4) & ~apc) && !*(uint32_t *)(m + 4), "thread changed meanwhile");
+      int quiet = !memcmp(w + 0x20, z, 24) && !(*(uint32_t *)(m - 4) & ~apc) && !*(uint32_t *)(m + 4);
+      if (!quiet && g_target && !g_live) { L(@"[INJ] target thread 0x%llx is awake: left out", X); continue; }        // nothing was written to it but its exception ports, which go back later
+      CHECK(quiet, "thread changed meanwhile");
       if (kw("exception info", E, 23) || kw("exception code", E + 8, 0xE000000000dbba00ull)) return -1;
       uint64_t a8[2]; if (kr(M - 8, a8, 16)) return -1;
       CHECK(!((a8[0] >> 32) & ~(uint64_t)apc) && !(a8[1] >> 32), "AST word / mutex changed (0x%llx 0x%llx)", a8[0], a8[1]);
       g_writes++; if (fc_kwrite64("AST", M - 8, a8[0] | (0x1000ull << 32), 1)) return -1; }      // the thread may consume the AST at once
     if (g_target && !g_live) { g_inj_armed++; STEP("target thread 0x%llx armed (%d of %d)", X, ci + 1, g_ncand); }
     }
+    if (g_target && !g_live) CHECK(g_inj_armed, "every thread of the target was awake - try again");
     if (g_target && !g_live) { STEP("target threads armed: the next return to user mode raises an exception to this app; no kernel access is needed from here on"); return 2; }
     int got = 0; for (int i = 0; i < 30 && !got; i++) got = !exc_recv(g_E1, &g_cur, sizeof g_cur, 3000);
     if (!got && g_target) { uint8_t d[WIN]; if (!kr(X + O->i_th_excinfo - 0x20, d, WIN)) { const uint8_t *dm = d + 0x20 + (O->i_th_mutex - O->i_th_excinfo);

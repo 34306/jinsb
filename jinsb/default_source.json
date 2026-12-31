@@ -31,7 +31,7 @@
    "name": "Facebook Plus Lite",
    "version": "1.0",
    "author": "34306, after Facebook Plus by S. SHAJON (GPL-3.0)",
-   "description": "An example of a tweak for an app: watch stories without being seen, no jump to the next story, no ads between stories and in videos, tabs you do not use hidden.",
+   "description": "An example of a tweak for an app: watch stories without being seen, no jump to the next story, no ads in the feed, between stories and in videos, tabs you do not use hidden.",
    "section": "Apps",
    "app": "com.facebook.Facebook",
    "prefs": [
@@ -49,7 +49,7 @@
     },
     {
      "key": "noads",
-     "title": "No ads in stories and videos",
+     "title": "No ads in the feed, stories and videos",
      "kind": "switch",
      "default": true
     },
@@ -61,11 +61,11 @@
     },
     {
      "key": "n1",
-     "title": "The names of the tabs are in the Log tab. Hidden tabs change when Facebook builds its tab bar again.",
+     "title": "For example: Reels, Groups. The names are those under the icons, in the language of the app.",
      "kind": "note"
     }
    ],
-   "script": "// Facebook Plus Lite - an example of a tweak that runs in an app (\"app\" in package.json).\n// The places it hooks are the ones Facebook Plus found (https://github.com/shajon-dev/Facebook-Plus, S. SHAJON, GPL-3.0).\n\n// Methods that only have to do nothing, or to say yes or no: always(class, selector, 0 or 1). Works on every thread.\nconst groups = {\n  anonymous: [\n    [\"FBSnacksBucketsSeenStateManager\", \"_markThreadAsSeen:bucket:session:shouldMarkThreadSeenStateUpdates:skipSeenMutationForLastUnseenThread:\", 0],\n    [\"FBSnacksUnifiedSeenStateMutator\", \"markUnifiedThreadsAsSeenForBucket:bucket:idempotenceToken:\", 0],\n    [\"FBSnacksUnifiedSeenStateMutator\", \"markUnifiedThreadsAsSeenForViewerSession:idempotenceToken:bucketToStoryCardIdFilters:\", 0]],\n  stay: [[\"FBSnacksBucketViewController\", \"mediaViewDidPlayToEnd:\", 0]],\n  noads: [\n    [\"FBSnacksAdsPaginatingFetcher\", \"startFetch:organicConsumption:\", 0],\n    [\"FBSnacksAdsPaginatingFetcher\", \"fetchAdsForStoryWithRequestPayload:\", 0],\n    [\"FBSnacksAdsPaginatingFetcher\", \"fetchAdsForStoryWithRequestPayloadAsync:\", 0],\n    [\"FBInstreamAdController\", \"disableInstreamAd\", 1],\n    [\"FBInstreamAdController\", \"shouldShowAdPod\", 0]],\n};\nconst switches = {};\nfor (const key in groups) switches[key] = groups[key].map(([c, sel, value]) => always(c, sel, value));\nconst apply = () => { for (const key in switches) for (const turn of switches[key]) turn(!!pref(key)); };\napply();\nonPrefs(apply);\n\n// A method that needs a decision: hook(). It runs when the app calls the method on its main thread.\nconst nameOf = item => { try { return String(item.identifier()); } catch (e) { return \"\"; } };\nhook(\"FBTabBarViewController\", \"setMenuItems:\", (self, orig, items) => {\n  const hidden = String(pref(\"hidden\")).toLowerCase().split(\",\").map(s => s.trim()).filter(s => s);\n  log(\"tabs: \" + items.map(nameOf).join(\", \"));\n  const kept = items.filter(i => !hidden.includes(nameOf(i).toLowerCase()));\n  orig(kept.length ? kept : items);\n});\n"
+   "script": "// Facebook Plus Lite - an example of a tweak that runs in an app (\"app\" in package.json).\n// The places it hooks are the ones Facebook Plus found (https://github.com/shajon-dev/Facebook-Plus, S. SHAJON, GPL-3.0).\n\n// Methods that only have to do nothing, or to say yes or no: always(class, selector, 0 or 1). Works on every thread.\nconst groups = {\n  anonymous: [\n    [\"FBSnacksBucketsSeenStateManager\", \"_markThreadAsSeen:bucket:session:shouldMarkThreadSeenStateUpdates:skipSeenMutationForLastUnseenThread:\", 0],\n    [\"FBSnacksUnifiedSeenStateMutator\", \"markUnifiedThreadsAsSeenForBucket:bucket:idempotenceToken:\", 0],\n    [\"FBSnacksUnifiedSeenStateMutator\", \"markUnifiedThreadsAsSeenForViewerSession:idempotenceToken:bucketToStoryCardIdFilters:\", 0]],\n  stay: [[\"FBSnacksBucketViewController\", \"mediaViewDidPlayToEnd:\", 0]],\n  noads: [\n    [\"FBFeedAsyncAdsController\", \"_shouldSendAsyncAdsQuery\", 0],\n    [\"FBSnacksAdsPaginatingFetcher\", \"startFetch:organicConsumption:\", 0],\n    [\"FBSnacksAdsPaginatingFetcher\", \"fetchAdsForStoryWithRequestPayload:\", 0],\n    [\"FBSnacksAdsPaginatingFetcher\", \"fetchAdsForStoryWithRequestPayloadAsync:\", 0],\n    [\"FBInstreamAdController\", \"shouldShowAdPod\", 0]],\n};\nconst switches = {};\nfor (const key in groups) switches[key] = groups[key].map(([c, sel, value]) => always(c, sel, value));\n\n// A method that needs a decision: hook(). It runs when the app calls the method on its main thread.\nconst nameOf = item => { try { return String(item.displayName()); } catch (e) { return \"\"; } };\nhook(\"FBTabBarViewController\", \"setMenuItems:\", (self, orig, items) => {\n  const hidden = String(pref(\"hidden\") || \"\").toLowerCase().split(\",\").map(s => s.trim()).filter(s => s);\n  log(\"tabs: \" + items.map(nameOf).join(\", \"));\n  const kept = items.filter(i => !hidden.includes(nameOf(i).toLowerCase()));\n  orig(kept.length ? kept : items);\n});\n\n// The news feed: the list of posts passes here on its way to the screen, the sponsored ones are left out.\nconst isAd = post => { try { return String(post.category()) == \"SPONSORED\"; } catch (e) { return false; } };\nhook(\"FBNewsFeedPaginableListContentSectionComponentController\", \"shouldUpdateUIWithEdges:preRenders:loadID:didBootstrap:shouldAnimateInsertion:\", (self, orig, posts, next, id, first, animated) => {\n  if (!pref(\"noads\")) return orig(posts, next, id, first, animated);\n  const clean = list => list ? list.filter(p => !isAd(p)) : list;\n  orig(clean(posts), clean(next), id, first, animated);\n});\n\n// The bar was built before the tweak came in: Facebook is asked to build it again. Also after a change of the settings.\nfunction apply() {\n  for (const key in switches) for (const turn of switches[key]) turn(!!pref(key));\n  for (const bar of views(\"FBFloatingTabBar\")) { const owner = bar.delegate(); if (owner) owner.appSectionManagerDidUpdateEnabledTabs_(null); }\n}\napply();\nonPrefs(apply);\n"
   },
   {
    "id": "com.34306.labelfade",
