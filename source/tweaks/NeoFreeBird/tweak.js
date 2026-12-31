@@ -104,17 +104,45 @@ function installSwitchHooks(className) {
 installSwitchHooks("TFSFeatureSwitches");
 installSwitchHooks("TFSInstrumentedFeatureSwitches");
 
-// NFB v7's verified card-level promoted-content gate.
-// This is the same class/selector used by NFB's Ads.x. It hides promoted
-// status cards in standard timelines without guessing at API-context methods.
-hook("TFNTwitterStatus", "isCardHidden", (self, orig) => {
-  if (pref("hide_promoted")) {
-    try {
-      if (self.isPromoted()) return true;
-    } catch (e) {}
-  }
-  return orig();
-});
+// NFB timeline filtering port. X Lite uses the same controller entry points;
+// this implementation keeps the NFB promotion checks and runs at section updates.
+const nfbClassKinds = {};
+function nfbIsPromotedItem(item) {
+  if (!item) return false;
+  try {
+    const className = String(item.class());
+    if (className.indexOf("GoogleNativeAd") !== -1) return true;
+    if (item.respondsToSelector_("isPromoted") && item.isPromoted()) return true;
+    if (item.respondsToSelector_("scribeItem")) {
+      const info = item.scribeItem();
+      if (info && (info.promoted_id ||
+          (info.objectForKey_ && info.objectForKey_("promoted_id")))) return true;
+    }
+    // Timeline view models often wrap the underlying TFNTwitterStatus in "status".
+    if (item.respondsToSelector_("status")) {
+      const status = item.status();
+      if (status && status.respondsToSelector_("isPromoted") && status.isPromoted()) return true;
+    }
+  } catch (e) {}
+  return false;
+}
+function nfbCleanSections(sections) {
+  if (!pref("hide_promoted") || !sections) return sections;
+  let removed = 0;
+  const output = sections.map(section => {
+    if (!Array.isArray(section)) return section;
+    const kept = section.filter(item => !nfbIsPromotedItem(item));
+    removed += section.length - kept.length;
+    return kept;
+  });
+  if (removed) log("NFB: filtered " + removed + " promoted timeline item(s)");
+  return removed ? output : sections;
+}
+hook("TFNItemsDataViewController", "setSections:restoreScrollPosition:", (self, orig, sections, restore) =>
+  orig(nfbCleanSections(sections), restore));
+hook("TFNItemsDataViewController", "updateSections:reconfigureItemIdentifiers:withRowAnimation:completion:",
+  (self, orig, sections, ids, animation, done) =>
+    orig(nfbCleanSections(sections), ids, animation, done));
 
 // Hide the blue verification badge while retaining other badge types.
 for (const name of ["TFSTwitterUser", "TFSTwitterUserSource", "TFSTwitterTypeaheadUser"]) {
