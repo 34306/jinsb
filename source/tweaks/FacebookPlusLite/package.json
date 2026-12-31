@@ -1,0 +1,16 @@
+{
+  "id": "com.34306.fbpluslite",
+  "name": "Facebook Plus Lite",
+  "version": "1.0",
+  "author": "34306, after Facebook Plus by S. SHAJON (GPL-3.0)",
+  "section": "Apps",
+  "app": "com.facebook.Facebook",
+  "description": "An example of a tweak for an app: watch stories without being seen, no jump to the next story, no ads between stories and in videos, tabs you do not use hidden.",
+  "prefs": [
+    { "key": "anonymous", "title": "Watch stories anonymously", "kind": "switch", "default": true },
+    { "key": "stay", "title": "Stay on a story when it ends", "kind": "switch", "default": true },
+    { "key": "noads", "title": "No ads in stories and videos", "kind": "switch", "default": true },
+    { "key": "hidden", "title": "Tabs to hide (names, separated by commas)", "kind": "text", "default": "" },
+    { "key": "n1", "title": "The names of the tabs are in the Log tab. Hidden tabs change when Facebook builds its tab bar again.", "kind": "note" }
+  ]
+}

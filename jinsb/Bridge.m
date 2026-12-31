@@ -32,7 +32,11 @@
 #include <mach-o/ldsyms.h>
 
 extern void app_log(const char *line);
-void rl_log(NSString *f, ...) { va_list ap; va_start(ap, f); NSString *s = [[NSString alloc] initWithFormat:f arguments:ap]; va_end(ap); app_log(s.UTF8String); }
+void rl_log(NSString *f, ...) { va_list ap; va_start(ap, f); NSString *s = [[NSString alloc] initWithFormat:f arguments:ap]; va_end(ap);
+#ifdef RL_APP_ENGINE
+    s = [NSString stringWithFormat:@"(%@) %@", inj_target_bundle(), [s stringByReplacingOccurrencesOfString:@"SpringBoard" withString:@"the app"]];
+#endif
+    app_log(s.UTF8String); }
 extern const void *_dyld_get_shared_cache_range(size_t *length);
 int g_rl_ready;
 
@@ -613,7 +617,13 @@ static id np_alloc(Class c) { static IMP imp; SEL s = sel_registerName("allocWit
 int rl_start(void) {
     if (!g_inj_ready) return -1; caches(); twins_load();
     static pthread_t t; pthread_create(&t, NULL, rl_hook_thread_main, NULL);
-    g_rl_ready = 1; rl_leftovers_clean(); rl_hooks_install_pending(); rl_tweaks_start(); script_start_all(); return 0;
+    g_rl_ready = 1;
+#ifdef RL_APP_ENGINE        // only scripts run in an app; the compiled tweaks are SpringBoard's
+    rl_hooks_install_pending();
+#else
+    rl_leftovers_clean(); rl_hooks_install_pending(); rl_tweaks_start();
+#endif
+    script_start_all(); return 0;
 }
 
 // ---------------- helpers ----------------

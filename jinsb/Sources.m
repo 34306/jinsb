@@ -3,6 +3,7 @@
 #import "Prefs.h"
 #import "Bridge.h"
 #import "Script.h"
+#import "AppInject.h"
 #import <CommonCrypto/CommonDigest.h>
 
 NSString *const SourcesChanged = @"SourcesChanged";
@@ -150,7 +151,7 @@ void sources_install(NSDictionary *package, void (^done)(NSString *error)) {
         NSData *json = [NSJSONSerialization dataWithJSONObject:m options:0 error:nil];
         if (!json || ![json writeToFile:installed_path(identifier) atomically:YES]) { finish(T(@"The package could not be saved.")); return; }
         rl_tweak_set(identifier, YES); rl_log(@"[SOURCES] installed %@ %@", identifier, m[@"version"]);
-        if (g_rl_ready) dispatch_async(rl_tweak_queue(), ^{ if (!script_is_running(identifier)) script_start(identifier); });
+        if (g_rl_ready) dispatch_async(rl_tweak_queue(), ^{ if (!tweak_script_is_running(identifier)) tweak_script_set_active(identifier, YES); });
         finish(nil);
     };
     if (text(package[@"script"]).length) { store(package); return; }
@@ -166,7 +167,7 @@ void sources_install(NSDictionary *package, void (^done)(NSString *error)) {
 }
 void sources_uninstall(NSString *identifier) {
     if (!valid_id(identifier)) return;
-    script_set_active(identifier, NO);
+    tweak_script_set_active(identifier, NO);
     [NSFileManager.defaultManager removeItemAtPath:installed_path(identifier) error:nil];
     rl_log(@"[SOURCES] removed %@", identifier); changed();
 }

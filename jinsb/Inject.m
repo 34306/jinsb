@@ -36,11 +36,19 @@
 #include "Inject.h"
 
 extern void app_log(const char *line);
+#ifdef RL_APP_ENGINE
+int inject_target_phase2(void);
+static int app_channel_rest(void); static void *armed_rest(void *unused);
+#endif
 extern kern_return_t bootstrap_look_up(mach_port_t bp, const char *name, mach_port_t *sp);
 #include <mach-o/loader.h>
 #include <sys/sysctl.h>
 extern mach_port_t bootstrap_port;
-static void L(NSString *f, ...) { va_list ap; va_start(ap, f); NSString *s = [[NSString alloc] initWithFormat:f arguments:ap]; va_end(ap); app_log(s.UTF8String); }
+static void L(NSString *f, ...) { va_list ap; va_start(ap, f); NSString *s = [[NSString alloc] initWithFormat:f arguments:ap]; va_end(ap); 
+#ifdef RL_APP_ENGINE
+    s = [s stringByReplacingOccurrencesOfString:@"SpringBoard" withString:@"the app"];
+#endif
+    app_log(s.UTF8String); }
 
 #define USTRIP 0x7fffffffffull
 // Kernel structure offsets. All of them are set on the device (inj_discover) before the first store.
@@ -148,6 +156,12 @@ static uint64_t sign_once(int op, uint64_t val, uint64_t mod) {
 // states go in and out with the NO_PTRAUTH flag, nothing is signed and the signer thread is not needed.
 static NSString *g_target, *g_tbid, *g_tdir; static int g_nopac; int g_inj_armed; static int g_live;      /* live: target and this app are both on screen (side by side) - kernel access stays, the plain one-part flow is used */
 static uint64_t g_candX[8], g_candT[8]; static int g_ncand;
+uint32_t inj_state_flags(uint32_t flags) { return g_nopac ? flags : flags & 0xff000000u; }
+NSString *inj_target_bundle(void) { return g_tbid; }
+int inj_target_alive(void) { extern uint64_t g_inj_sbpid; return !g_inj_sbpid || !kill((pid_t)g_inj_sbpid, 0) || errno != ESRCH; }
+void inject_set_target(NSString *executable, NSString *bundle, NSString *container, int arm64e) {
+    g_target = [executable copy]; g_tbid = [bundle copy]; g_tdir = [container copy]; g_nopac = !arm64e; g_live = 0; g_ncand = 0;
+}
 uint64_t inj_sign(int op, uint64_t val, uint64_t mod) {
     if (g_nopac) return val;
     if (g_inj_local) return sign_local(op, val, mod);
@@ -433,6 +447,7 @@ static int inj_discover(void) {
 // from this app's proc towards the list head and ends at the first address outside the heap (the head itself).
 // The app waits here until the target is started (from the Mac or by hand); a background task keeps it running.
 static int target_find(uint64_t *task) {
+    if (!g_tdir) {
     NSError *le = nil; NSArray *ls = [NSFileManager.defaultManager contentsOfDirectoryAtPath:@"/private/var/mobile/Containers/Data/Application" error:&le]; int nmd = 0; NSMutableArray *ids = [NSMutableArray array];
     for (NSString *d in ls) {
         NSString *c = [@"/private/var/mobile/Containers/Data/Application" stringByAppendingPathComponent:d];
@@ -449,6 +464,7 @@ static int target_find(uint64_t *task) {
     for (NSString *x in NSProcessInfo.processInfo.arguments) if ([x hasPrefix:@"tdir="]) g_tdir = [x substringFromIndex:5];
     L(@"[INJ] containers: %d entries (error %@), %d metadata files readable -> %@", (int)ls.count, le.localizedDescription, nmd, g_tdir);
     if (0) L(@"[INJ] containers: %d entries (error %@), %d metadata files readable; identifiers: %@", (int)ls.count, le.localizedDescription, nmd, [ids componentsJoinedByString:@" "]);
+    }
     CHECK(g_tdir, "data container of %s not found", g_tbid.UTF8String ?: "(no tbid= argument)");
     uint64_t own = fc_proc(), found = 0; const uint64_t M = 0x00fffff000000000ull; char nm[0x18];
     // the kernel's process list, both ways from this app's proc: newer processes (towards the head, which lies outside
@@ -503,12 +519,17 @@ static int bootstrap_main(void) {
     CHECK(O->i_th_mutex, "no injection offsets");
     // SpringBoard's task: receiver of one of its service ports (the only lookup in this app's port table)
     NSArray *args_ = NSProcessInfo.processInfo.arguments; uint64_t SBT = 0;
+#ifdef RL_APP_ENGINE
+    CHECK(g_target, "no app chosen"); if (0)
+#endif
     for (NSString *a in args_) { if ([a hasPrefix:@"target="]) g_target = [a substringFromIndex:7]; if ([a hasPrefix:@"tbid="]) g_tbid = [a substringFromIndex:5]; }
     if (!g_target) {      // no launch arguments (the app was opened by hand): Documents/target.txt holds them
         NSString *tf = [NSString stringWithContentsOfFile:[NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"target.txt"] encoding:NSUTF8StringEncoding error:nil];
         NSArray *ta = [[tf stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] componentsSeparatedByString:@" "];
         if (ta.count >= 2 && [ta[0] length]) { g_target = ta[0]; g_tbid = ta[1]; args_ = ta; L(@"[INJ] target.txt: %@", tf); } }
+#ifndef RL_APP_ENGINE
     g_nopac = g_target && [args_ containsObject:@"nopac"]; g_live = g_target && [args_ containsObject:@"live"];
+#endif
     if (g_target) {
         if (target_find(&SBT)) return -1;
     } else {
@@ -701,6 +722,7 @@ static uint64_t local_caller(void *ctx, uint64_t fn, const uint64_t a[8], int re
 }
 // Same machinery, aimed at this app: two pumps (main queue, background queue) and the EXC_BAD_ACCESS port of the
 // main thread. Everything above this layer (Bridge.m, Hook.m, the tweaks) behaves as with SpringBoard.
+int inject_target_phase2(void);
 int inject_local(void) {
     g_inj_local = 1; g_pump_sign = sign_fn; g_t0 = CFAbsoluteTimeGetCurrent(); g_inj_sbpid = (uint64_t)getpid();
     NSString *tmp = NSTemporaryDirectory(); static char pa[256], pb[256]; snprintf(pa, sizeof pa, "%s/rl", tmp.fileSystemRepresentation); snprintf(pb, sizeof pb, "%s/rm", tmp.fileSystemRepresentation);
@@ -713,6 +735,41 @@ int inject_local(void) {
     L(@"[INJ] loopback mode ready (pumps and exception port inside this app)"); g_inj_ready = 1; return 0;
 }
 
+#ifdef RL_APP_ENGINE
+// The other armed threads: each raises its guard exception once and continues unchanged.
+static void *armed_rest(void *unused) {
+    pthread_setname_np("rl.armed");
+    for (;;) { static exc_state_msg t; if (exc_recv(g_E1, &t, sizeof t, 3000)) { if (!inj_target_alive()) return NULL; continue; }
+        if (t.exc == EXC_GUARD) { reply_unchanged(&t); continue; }
+        // a real fault on such a thread, before its port was taken back: not ours
+        exc_state_reply r; memset(&r, 0, sizeof r); r.h.msgh_bits = MACH_MSGH_BITS(MACH_MSG_TYPE_MOVE_SEND_ONCE, 0); r.h.msgh_size = 36; r.h.msgh_remote_port = t.h.msgh_remote_port; r.h.msgh_id = t.h.msgh_id + 100; r.ndr = t.ndr; r.ret = KERN_FAILURE;
+        mach_msg(&r.h, MACH_SEND_MSG, 36, 0, MACH_PORT_NULL, MACH_MSG_TIMEOUT_NONE, MACH_PORT_NULL); }
+}
+// Second pump and exception port. An ordinary app may set its own exception ports, so the port is made by calls in
+// the app and set for the whole task: a hooked method may be called on any of its threads (Hook.m, foreign()).
+static int app_channel_rest(void) {
+    Pump *p = &g_pumpA; uint64_t pid = pump_call(p, pump_fn("getpid"), 0); CHECK(pid == g_inj_sbpid && (uint32_t)pump_call(p, pump_fn("pthread_main_np"), 0) == 1, "main queue channel (pid %llu)", pid);
+    uint64_t dq = pump_call(p, pump_fn("dispatch_queue_create"), 2, pump_cstr(p, "rl.pump.b"), 0ull); CHECK(dq, "queue");
+    static char pth[256]; snprintf(pth, sizeof pth, "%s/tmp/rm", g_tdir.fileSystemRepresentation);
+    if (pump_local_create(&g_pumpB, pth, "background") || pump_build(&g_pumpB, pump_caller_fast, p, pump_cstr(p, pth), dq)) return -1;
+    CHECK(pump_call(&g_pumpB, pump_fn("getpid"), 0) == g_inj_sbpid && (uint32_t)pump_call(&g_pumpB, pump_fn("pthread_main_np"), 0) == 0, "second pump");
+    g_inj_main_thread_port = (uint32_t)pump_call(p, pump_fn("mach_thread_self"), 0);
+    uint64_t t; uint32_t *o = pump_scratch(p, 64, &t); memset(o, 0, 64); extern mach_port_t mach_task_self_;
+    pump_call(p, pump_fn("memcpy"), 3, t + 48, (uint64_t)&mach_task_self_, 4ull); uint64_t self = o[12]; CHECK(self, "task port name of the target");
+    // the ports of this app that armed threads still carry for memory faults go away: those are the task's from now on
+    uint32_t kt = (uint32_t)pump_call(p, pump_fn("task_threads"), 3, self, t, t + 16); uint64_t list = *(uint64_t *)o; uint32_t n = o[4]; int back = 0; CHECK(!kt && list && n < 1000, "thread list of the target (0x%x)", kt);
+    uint64_t lt; uint32_t *names = pump_scratch(p, n * 4, &lt); pump_call(p, pump_fn("memcpy"), 3, lt, list, (uint64_t)n * 4); uint32_t *copy = malloc(n * 4); memcpy(copy, names, n * 4);
+    for (uint32_t i = 0; i < n; i++) back += !(uint32_t)pump_call(p, pump_fn("thread_set_exception_ports"), 5, (uint64_t)copy[i], (uint64_t)EXC_MASK_BAD_ACCESS, 0ull, (uint64_t)EXCEPTION_DEFAULT, 6ull);
+    free(copy); o = pump_scratch(p, 64, &t); memset(o, 0, 64);
+    uint32_t k1 = (uint32_t)pump_call(p, pump_fn("mach_port_allocate"), 3, self, 1ull, t + 32); uint64_t name = o[8];
+    uint32_t k2 = (uint32_t)pump_call(p, pump_fn("mach_port_insert_right"), 4, self, name, name, 20ull);
+    uint32_t k3 = (uint32_t)pump_call(p, pump_fn("task_set_exception_ports"), 5, self, (uint64_t)EXC_MASK_BAD_ACCESS, name, (uint64_t)(uint32_t)(EXCEPTION_STATE | MACH_EXCEPTION_CODES), 6ull);
+    CHECK(!k1 && !k2 && !k3 && name, "exception port in the target (0x%x 0x%x 0x%x)", k1, k2, k3);
+    g_inj_excname = name; STEP("exception port of the target stands (%d of %u threads cleared)", back, n); g_inj_ready = 1; return 0;
+}
+int inject_app_channel(void) { return inject_target_phase2(); }
+#endif
+
 // Target mode, second part: runs after the kernel session has ended (no kernel access; this app may be in the background).
 // The armed thread raises its exception when the target is opened again; calls go through exception replies until
 // the call channel on the target's main queue stands, then the thread gets its own state back.
@@ -721,9 +778,14 @@ int inject_target_phase2(void) {
     static UIBackgroundTaskIdentifier bt;
     dispatch_sync(dispatch_get_main_queue(), ^{ bt = [UIApplication.sharedApplication beginBackgroundTaskWithExpirationHandler:^{
         app_log("[INJ] background time is over - this app sleeps until it is opened again"); [UIApplication.sharedApplication endBackgroundTask:bt]; }]; });
-    L(@"[INJ] open the target now (waiting up to 5 minutes for one of its %d armed threads)", g_inj_armed); double tw0 = CFAbsoluteTimeGetCurrent();
-    int got = 0; for (int i = 0; i < 1200 && !got; i++) { got = !exc_recv(g_E1, &g_cur, sizeof g_cur, 3000); if (!got && i % 10 == 9) L(@"[INJ] ... waiting, %.0f s", CFAbsoluteTimeGetCurrent() - tw0); }
-    CHECK(got, "no exception from the target within 5 minutes");
+#ifdef RL_APP_ENGINE
+    enum { TURNS = 40 };
+#else
+    enum { TURNS = 1200 };
+#endif
+    L(@"[INJ] waiting for the target to be opened (%d armed threads)", g_inj_armed); double tw0 = CFAbsoluteTimeGetCurrent();
+    int got = 0; for (int i = 0; i < TURNS && !got; i++) { got = !exc_recv(g_E1, &g_cur, sizeof g_cur, 3000); if (!got && i % 10 == 9) L(@"[INJ] ... waiting, %.0f s", CFAbsoluteTimeGetCurrent() - tw0); }
+    CHECK(got, "no exception from the target: it was not opened, or it had ended");
     L(@"[INJ] exception %d code 0x%llx from the target, pc 0x%llx, state flags 0x%x", g_cur.exc, g_cur.code[0], g_cur.st.pc & USTRIP, g_cur.st.flags);
     g_orig = g_cur.st;
     if (g_cur.exc != EXC_GUARD || (int)(g_cur.st.flags & 1) != g_nopac) { int e = slow_reply(&g_orig);
@@ -742,6 +804,10 @@ int inject_target_phase2(void) {
     } while (0);
     int rr = slow_restore(); STEP("call channel %s (%d calls through exception replies); the thread %s", rc ? "FAILED" : "built", g_slow, rr ? "was NOT given back" : "has its own state back");
     if (rc || rr) return -1;
+#ifdef RL_APP_ENGINE
+    pthread_t rest; pthread_create(&rest, NULL, armed_rest, NULL);
+    return app_channel_rest();
+#endif
     target_alert();
     // the other armed threads: each continues unchanged when its exception comes
     for (int i = 0; i < 1200; i++) { static exc_state_msg t; if (!exc_recv(g_E1, &t, sizeof t, 3000)) { reply_unchanged(&t); L(@"[INJ] another armed thread came and was sent on unchanged (%d so far)", g_others); } }
