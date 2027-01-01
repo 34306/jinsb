@@ -427,6 +427,32 @@ void mw_createWindowForApp(NSString *bundleID, NSString *sceneID) {
 }
 %end
 
+
+// ============================================================
+#pragma mark - App switcher visibility: sync Home overlay level
+// ============================================================
+
+%hook SBFluidSwitcherViewController
+- (void)viewWillAppear:(BOOL)animated { %orig; mw_update_home_overlay(); }
+- (void)viewDidAppear:(BOOL)animated { %orig; mw_update_home_overlay(); }
+- (void)viewWillDisappear:(BOOL)animated { %orig; mw_update_home_overlay(); }
+- (void)viewDidDisappear:(BOOL)animated { %orig; mw_update_home_overlay(); }
+%end
+
+%hook SBMainSwitcherViewController
+- (void)viewWillAppear:(BOOL)animated { %orig; mw_update_home_overlay(); }
+- (void)viewDidAppear:(BOOL)animated { %orig; mw_update_home_overlay(); }
+- (void)viewWillDisappear:(BOOL)animated { %orig; mw_update_home_overlay(); }
+- (void)viewDidDisappear:(BOOL)animated { %orig; mw_update_home_overlay(); }
+%end
+
+%hook SBMainSwitcherWindow
+- (void)becomeKeyWindow { %orig; mw_update_home_overlay(); }
+- (void)resignKeyWindow { %orig; mw_update_home_overlay(); }
+- (void)makeKeyAndVisible { %orig; mw_update_home_overlay(); }
+%end
+
+// ============================================================
 // ============================================================
 #pragma mark - App Switcher: Long press to window
 // Hook SBFluidSwitcherItemContainer which HAS appLayout on iOS 26

@@ -658,11 +658,27 @@ static BOOL mw_springboard_showing_homescreen(void) {
 void mw_update_home_overlay(void) {
     extern int g_mw_window_count;
     @try {
-        // Only lift the Home Screen window while SpringBoard is actually on the Home Screen. If a normal
-        // full-screen app is opened while windows exist, forcing the Home Screen window above it made that
-        // app look blurred (behind the raised home window) and stole its touches for up to a second.
-        BOOL want = (g_mw_window_count > 0) && mw_springboard_showing_homescreen();
+        // Only lift the Home Screen window while SpringBoard is actually on the Home Screen (and not showing
+        // the app switcher). Raising it during the switcher puts the home screen's blur layer above the cards.
         NSArray *wins = [[UIApplication sharedApplication] windows];
+        BOOL switcherVisible = NO;
+        @try {
+            Class swCls = NSClassFromString(@"SBMainSwitcherViewController");
+            if (swCls && [swCls respondsToSelector:@selector(sharedInstance)]) {
+                id sw = [(id)swCls performSelector:@selector(sharedInstance)];
+                if (sw && [sw respondsToSelector:@selector(isAnySwitcherVisible)])
+                    switcherVisible = ((BOOL (*)(id, SEL))objc_msgSend)(sw, @selector(isAnySwitcherVisible));
+                else if (sw && [sw respondsToSelector:@selector(isMainSwitcherVisible)])
+                    switcherVisible = ((BOOL (*)(id, SEL))objc_msgSend)(sw, @selector(isMainSwitcherVisible));
+            }
+        } @catch (id e) {}
+        if (!switcherVisible) {
+            @try {
+                UIWindow *kw = [[UIApplication sharedApplication] keyWindow];
+                if (kw && [mw_className(kw) containsString:@"Switcher"]) switcherVisible = YES;
+            } @catch (id e) {}
+        }
+        BOOL want = (g_mw_window_count > 0) && mw_springboard_showing_homescreen() && !switcherVisible;
         if (want) {
             UIWindow *home = nil;
             for (UIWindow *w in wins) {
