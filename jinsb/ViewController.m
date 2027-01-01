@@ -135,6 +135,7 @@ static void log_device(void) {
         [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"trash"] style:UIBarButtonItemStylePlain target:self action:@selector(clean)] ];
     self.navigationItem.rightBarButtonItems[2].accessibilityLabel = T(@"Share the log"); self.navigationItem.rightBarButtonItems[3].accessibilityLabel = T(@"Clean up");
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh) name:AppLogDidChange object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(respring) name:@"jinsb.respring" object:nil];
     // A suspended app cannot answer hooks and SpringBoard's main thread would hang in the next hooked call: without a
     // keep-alive assertion the hooks leave when the app goes to the background and come back with it.
     [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {

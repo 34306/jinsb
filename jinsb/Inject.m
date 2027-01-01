@@ -673,7 +673,8 @@ static int bootstrap_main(void) {
     g_pump_sign = sign_fn;
 
     // dummy thread (sleeps forever), exception ports
-    if (!g_D) { pthread_t dt; pthread_create(&dt, NULL, pause_main, NULL); g_dport = pthread_mach_thread_np(dt); usleep(200000); g_D = own_thread(dt, NULL); CHECK(g_D, "dummy kernel thread"); }
+    // (a new one each time: one that has slept since an earlier injection carries 0x40 in its AST word, which dm_set() refuses)
+    pthread_t dt; pthread_create(&dt, NULL, pause_main, NULL); g_dport = pthread_mach_thread_np(dt); usleep(200000); g_D = own_thread(dt, NULL); CHECK(g_D, "dummy kernel thread");
     CHECK(mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, &g_E1) == 0 && mach_port_insert_right(mach_task_self(), g_E1, g_E1, MACH_MSG_TYPE_MAKE_SEND) == 0, "port");
     CHECK(mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, &g_inj_excport) == 0 && mach_port_insert_right(mach_task_self(), g_inj_excport, g_inj_excport, MACH_MSG_TYPE_MAKE_SEND) == 0, "port");
 
