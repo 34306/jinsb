@@ -127,6 +127,7 @@
 "App" = "App";
 "Keep images" = "保留图片";
 "Paste at once" = "立即粘贴";
+"Save only when the list opens (if iOS asks at every copy)" = "仅在打开列表时保存（如果 iOS 每次拷贝都询问）";
 "Opens with a swipe up" = "上滑打开";
 "On the keyboard" = "在键盘上";
 "At the right edge" = "在右边缘";
