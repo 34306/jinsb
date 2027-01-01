@@ -173,10 +173,11 @@ LBB2_2:
 	.cfi_startproc
 ; %bb.0:
 	pacibsp
-	stp	x22, x21, [sp, #-48]!           ; 16-byte Folded Spill
-	stp	x20, x19, [sp, #16]             ; 16-byte Folded Spill
-	stp	x29, x30, [sp, #32]             ; 16-byte Folded Spill
-	add	x29, sp, #32
+	stp	x24, x23, [sp, #-64]!           ; 16-byte Folded Spill
+	stp	x22, x21, [sp, #16]             ; 16-byte Folded Spill
+	stp	x20, x19, [sp, #32]             ; 16-byte Folded Spill
+	stp	x29, x30, [sp, #48]             ; 16-byte Folded Spill
+	add	x29, sp, #48
 	.cfi_def_cfa w29, 16
 	.cfi_offset w30, -8
 	.cfi_offset w29, -16
@@ -184,51 +185,64 @@ LBB2_2:
 	.cfi_offset w20, -32
 	.cfi_offset w21, -40
 	.cfi_offset w22, -48
-	mov	x20, x3
-	mov	x21, x0
+	.cfi_offset w23, -56
+	.cfi_offset w24, -64
+	mov	x21, x3
+	mov	x20, x0
 	mov	x0, x2
 	bl	_objc_retain
 	mov	x19, x0
-	cbz	x0, LBB3_2
+	cbz	x0, LBB3_3
 ; %bb.1:
 Lloh16:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.4@PAGE
 Lloh17:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.4@PAGEOFF]
-	mov	x0, x21
+	ldr	x22, [x8, _OBJC_SELECTOR_REFERENCES_.4@PAGEOFF]
+	mov	x0, x20
+	mov	x1, x22
 	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
-	mov	x21, x0
+	mov	x23, x0
 Lloh18:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.6@PAGE
 Lloh19:
-	add	x8, x8, _OBJC_SELECTOR_REFERENCES_.6@PAGEOFF
-Lloh20:
-	adrp	x9, _OBJC_SELECTOR_REFERENCES_.8@PAGE
-Lloh21:
-	add	x9, x9, _OBJC_SELECTOR_REFERENCES_.8@PAGEOFF
-	cmp	w20, #0
-	csel	x8, x8, x9, ne
-	ldr	x1, [x8]
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.6@PAGEOFF]
 	mov	x2, x19
 	bl	_objc_msgSend
-	mov	x0, x21
+	mov	x0, x23
 	bl	_objc_release
-LBB3_2:
+	cbz	w21, LBB3_3
+; %bb.2:
+	mov	x0, x20
+	mov	x1, x22
+	bl	_objc_msgSend
+	mov	x29, x29
+	bl	_objc_retainAutoreleasedReturnValue
+	mov	x20, x0
+Lloh20:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.8@PAGE
+Lloh21:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.8@PAGEOFF]
+	mov	x2, x19
+	bl	_objc_msgSend
+	mov	x0, x20
+	bl	_objc_release
+LBB3_3:
 	mov	x0, x19
-	ldp	x29, x30, [sp, #32]             ; 16-byte Folded Reload
-	ldp	x20, x19, [sp, #16]             ; 16-byte Folded Reload
-	ldp	x22, x21, [sp], #48             ; 16-byte Folded Reload
+	ldp	x29, x30, [sp, #48]             ; 16-byte Folded Reload
+	ldp	x20, x19, [sp, #32]             ; 16-byte Folded Reload
+	ldp	x22, x21, [sp, #16]             ; 16-byte Folded Reload
+	ldp	x24, x23, [sp], #64             ; 16-byte Folded Reload
 	autibsp
 	eor	x16, x30, x30, lsl #1
 	tbz	x16, #62, Ltmp2
 	brk	#0xc471
 Ltmp2:
 	b	_objc_release
-	.loh AdrpAdd	Lloh20, Lloh21
-	.loh AdrpAdd	Lloh18, Lloh19
+	.loh AdrpLdr	Lloh18, Lloh19
 	.loh AdrpLdr	Lloh16, Lloh17
+	.loh AdrpLdr	Lloh20, Lloh21
 	.cfi_endproc
                                         ; -- End function
 	.p2align	2                               ; -- Begin function -[MWBackgrounderManager isForeground:]
@@ -291,10 +305,11 @@ LBB4_2:
 	.cfi_startproc
 ; %bb.0:
 	pacibsp
-	stp	x22, x21, [sp, #-48]!           ; 16-byte Folded Spill
-	stp	x20, x19, [sp, #16]             ; 16-byte Folded Spill
-	stp	x29, x30, [sp, #32]             ; 16-byte Folded Spill
-	add	x29, sp, #32
+	stp	x24, x23, [sp, #-64]!           ; 16-byte Folded Spill
+	stp	x22, x21, [sp, #16]             ; 16-byte Folded Spill
+	stp	x20, x19, [sp, #32]             ; 16-byte Folded Spill
+	stp	x29, x30, [sp, #48]             ; 16-byte Folded Spill
+	add	x29, sp, #48
 	.cfi_def_cfa w29, 16
 	.cfi_offset w30, -8
 	.cfi_offset w29, -16
@@ -302,51 +317,64 @@ LBB4_2:
 	.cfi_offset w20, -32
 	.cfi_offset w21, -40
 	.cfi_offset w22, -48
-	mov	x20, x3
-	mov	x21, x0
+	.cfi_offset w23, -56
+	.cfi_offset w24, -64
+	mov	x21, x3
+	mov	x20, x0
 	mov	x0, x2
 	bl	_objc_retain
 	mov	x19, x0
-	cbz	x0, LBB5_2
+	cbz	x0, LBB5_3
 ; %bb.1:
 Lloh26:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.12@PAGE
 Lloh27:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.12@PAGEOFF]
-	mov	x0, x21
+	ldr	x22, [x8, _OBJC_SELECTOR_REFERENCES_.12@PAGEOFF]
+	mov	x0, x20
+	mov	x1, x22
 	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
-	mov	x21, x0
+	mov	x23, x0
 Lloh28:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.6@PAGE
 Lloh29:
-	add	x8, x8, _OBJC_SELECTOR_REFERENCES_.6@PAGEOFF
-Lloh30:
-	adrp	x9, _OBJC_SELECTOR_REFERENCES_.8@PAGE
-Lloh31:
-	add	x9, x9, _OBJC_SELECTOR_REFERENCES_.8@PAGEOFF
-	cmp	w20, #0
-	csel	x8, x8, x9, ne
-	ldr	x1, [x8]
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.6@PAGEOFF]
 	mov	x2, x19
 	bl	_objc_msgSend
-	mov	x0, x21
+	mov	x0, x23
 	bl	_objc_release
-LBB5_2:
+	cbz	w21, LBB5_3
+; %bb.2:
+	mov	x0, x20
+	mov	x1, x22
+	bl	_objc_msgSend
+	mov	x29, x29
+	bl	_objc_retainAutoreleasedReturnValue
+	mov	x20, x0
+Lloh30:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.8@PAGE
+Lloh31:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.8@PAGEOFF]
+	mov	x2, x19
+	bl	_objc_msgSend
+	mov	x0, x20
+	bl	_objc_release
+LBB5_3:
 	mov	x0, x19
-	ldp	x29, x30, [sp, #32]             ; 16-byte Folded Reload
-	ldp	x20, x19, [sp, #16]             ; 16-byte Folded Reload
-	ldp	x22, x21, [sp], #48             ; 16-byte Folded Reload
+	ldp	x29, x30, [sp, #48]             ; 16-byte Folded Reload
+	ldp	x20, x19, [sp, #32]             ; 16-byte Folded Reload
+	ldp	x22, x21, [sp, #16]             ; 16-byte Folded Reload
+	ldp	x24, x23, [sp], #64             ; 16-byte Folded Reload
 	autibsp
 	eor	x16, x30, x30, lsl #1
 	tbz	x16, #62, Ltmp3
 	brk	#0xc471
 Ltmp3:
 	b	_objc_release
-	.loh AdrpAdd	Lloh30, Lloh31
-	.loh AdrpAdd	Lloh28, Lloh29
+	.loh AdrpLdr	Lloh28, Lloh29
 	.loh AdrpLdr	Lloh26, Lloh27
+	.loh AdrpLdr	Lloh30, Lloh31
 	.cfi_endproc
                                         ; -- End function
 	.p2align	2                               ; -- Begin function -[MWBackgrounderManager isForegroundScene:]
@@ -768,7 +796,7 @@ _OBJC_SELECTOR_REFERENCES_.4:
 
 	.section	__TEXT,__objc_methname,cstring_literals
 l_OBJC_METH_VAR_NAME_.5:                ; @OBJC_METH_VAR_NAME_.5
-	.asciz	"addObject:"
+	.asciz	"removeObject:"
 
 	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
 	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.6
@@ -777,7 +805,7 @@ _OBJC_SELECTOR_REFERENCES_.6:
 
 	.section	__TEXT,__objc_methname,cstring_literals
 l_OBJC_METH_VAR_NAME_.7:                ; @OBJC_METH_VAR_NAME_.7
-	.asciz	"removeObject:"
+	.asciz	"addObject:"
 
 	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
 	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.8

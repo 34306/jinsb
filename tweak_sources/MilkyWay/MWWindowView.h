@@ -34,4 +34,8 @@
 - (void)followContentOrientation;
 - (CGRect)contentViewFrame;
 
+// Split-screen vertical snapping (MWSnapManager).
+- (void)mw_enterSnapWithFrame:(CGRect)frame safeTop:(CGFloat)safeTop safeBottom:(CGFloat)safeBottom;
+- (void)mw_exitSnap;
+
 @end

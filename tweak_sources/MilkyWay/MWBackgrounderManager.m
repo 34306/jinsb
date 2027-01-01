@@ -21,10 +21,8 @@
 
 - (void)setForeground:(NSString *)bundleID enabled:(BOOL)enabled {
     if (!bundleID) return;
-    if (enabled)
-        [self.foregroundBundleIDs addObject:bundleID];
-    else
-        [self.foregroundBundleIDs removeObject:bundleID];
+    [self.foregroundBundleIDs removeObject:bundleID];
+    if (enabled) [self.foregroundBundleIDs addObject:bundleID];
 }
 
 - (BOOL)isForeground:(NSString *)bundleID {
@@ -34,10 +32,8 @@
 
 - (void)setForegroundSceneID:(NSString *)sceneID enabled:(BOOL)enabled {
     if (!sceneID) return;
-    if (enabled)
-        [self.foregroundSceneIDs addObject:sceneID];
-    else
-        [self.foregroundSceneIDs removeObject:sceneID];
+    [self.foregroundSceneIDs removeObject:sceneID];
+    if (enabled) [self.foregroundSceneIDs addObject:sceneID];
 }
 
 - (BOOL)isForegroundScene:(NSString *)sceneID {

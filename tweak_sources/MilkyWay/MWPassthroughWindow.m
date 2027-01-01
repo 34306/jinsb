@@ -1,17 +1,29 @@
 #import "MWPassthroughWindow.h"
 #import "MWWindowView.h"
+#import "MWSnapManager.h"
 
 static MWPassthroughWindow *_sharedInstance = nil;
 static NSMutableArray *_windowedIDs = nil;
 static MWPassthroughWindow *_keyboardWindow = nil;
 static MWPassthroughView *_holder = nil;
+int g_mw_window_count = 0;
 // SBFTransformFromOrientationToOrientation's table: portrait 0, upside down 180, landscape right (3) +90, landscape left (4) -90 degrees
 static CGFloat mw_orientationAngle(NSInteger o) { return o == 2 ? M_PI : o == 3 ? M_PI_2 : o == 4 ? -M_PI_2 : 0; }
+
+@interface UIView (MWWindowServerHitTesting)
+- (UIView *)_hitTest:(CGPoint)point withEvent:(UIEvent *)event windowServerHitTestWindow:(UIWindow *)window;
+- (BOOL)_usesWindowServerHitTesting;
+@end
 
 @implementation MWPassthroughView
 
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     UIView *view = [super hitTest:point withEvent:event];
+    return (view == self) ? nil : view;
+}
+
+- (UIView *)_hitTest:(CGPoint)point withEvent:(UIEvent *)event windowServerHitTestWindow:(UIWindow *)window {
+    UIView *view = [super _hitTest:point withEvent:event windowServerHitTestWindow:window];
     return (view == self) ? nil : view;
 }
 
@@ -120,6 +132,7 @@ static CGFloat mw_orientationAngle(NSInteger o) { return o == 2 ? M_PI : o == 3 
 
 + (void)setSharedInstance:(MWPassthroughWindow *)instance {
     _sharedInstance = instance;
+    if (instance) [MWSnapManager start];
 }
 
 + (MWPassthroughWindow *)keyboardWindow {
@@ -187,6 +200,17 @@ static CGFloat mw_orientationAngle(NSInteger o) { return o == 2 ? M_PI : o == 3 
     return (view == self) ? nil : view;
 }
 
+- (BOOL)_usesWindowServerHitTesting {
+    static int n;
+    if (n++ < 4) NSLog(@"[MilkyWay] _usesWindowServerHitTesting queried on %@ -> YES", NSStringFromClass(object_getClass(self)));
+    return YES;
+}
+
+- (UIView *)_hitTest:(CGPoint)point withEvent:(UIEvent *)event windowServerHitTestWindow:(UIWindow *)window {
+    UIView *view = [super _hitTest:point withEvent:event windowServerHitTestWindow:window];
+    return (view == self) ? nil : view;
+}
+
 - (void)deviceOrientationDidChange:(NSNotification *)notification {
     UIDevice *device = notification.object;
     UIDeviceOrientation orientation = device.orientation;
@@ -217,11 +241,13 @@ static CGFloat mw_orientationAngle(NSInteger o) { return o == 2 ? M_PI : o == 3 
 + (void)addWindowedId:(NSString *)bundleID {
     if (bundleID && ![_windowedIDs containsObject:bundleID])
         [_windowedIDs addObject:bundleID];
+    g_mw_window_count = (int)_windowedIDs.count;
 }
 
 + (void)removeWindowedId:(NSString *)bundleID {
     if (bundleID)
         [_windowedIDs removeObject:bundleID];
+    g_mw_window_count = (int)_windowedIDs.count;
 }
 
 + (void)notifyUpdateLayers {

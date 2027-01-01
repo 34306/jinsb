@@ -4,9 +4,11 @@
 #import "MWSceneHelper.h"
 #import "MWBackgrounderManager.h"
 #import "MWThemeManager.h"
+#import <objc/message.h>
 
 #define SCALE_MODE_PLIST @"/var/mobile/Library/Preferences/com.milkyway.reborn.scalemode.plist"
 #define MW_LOG(fmt, ...) NSLog(@"[MilkyWayReborn] " fmt, ##__VA_ARGS__)
+extern void mw_update_home_overlay(void);
 
 // Static retention for RBSAssertions — prevents ARC from releasing them
 static NSMutableDictionary *_activeAssertions = nil;
@@ -143,14 +145,56 @@ static void mw_startFollowingDisplay(void) {
     dispatch_resume(mw_displayTimer);
 }
 
-// Helper: create a windowed view from a bundle ID
-static void mw_createWindowForApp(NSString *bundleID, NSString *sceneID) {
+static BOOL mw_is_on_home_screen(void) {
+    @try {
+        id app = [UIApplication sharedApplication];
+        SEL sel = NSSelectorFromString(@"isShowingHomescreen");
+        if (app && [app respondsToSelector:sel])
+            return ((BOOL (*)(id, SEL))objc_msgSend)(app, sel) ? YES : NO;
+    } @catch (id e) {}
+    return YES;
+}
+
+static void mw_simulate_home_button(void) {
+    @try {
+        id app = [UIApplication sharedApplication];
+        SEL returnHome = NSSelectorFromString(@"_returnToHomeScreenWithCompletion:");
+        if (app && [app respondsToSelector:returnHome]) {
+            ((void (*)(id, SEL, id))objc_msgSend)(app, returnHome, ^{});
+            MW_LOG(@"Returned to Home Screen immediately after windowing foreground app");
+            return;
+        }
+        SEL resetHome = NSSelectorFromString(@"_resetToHomeScreen:");
+        if (app && [app respondsToSelector:resetHome]) {
+            ((void (*)(id, SEL, id))objc_msgSend)(app, resetHome, ^{});
+            MW_LOG(@"Reset to Home Screen immediately after windowing foreground app");
+            return;
+        }
+        SEL withCompletion = NSSelectorFromString(@"_simulateHomeButtonPressWithCompletion:");
+        if (app && [app respondsToSelector:withCompletion]) {
+            ((void (*)(id, SEL, id))objc_msgSend)(app, withCompletion, ^{});
+            MW_LOG(@"Simulated Home button press after windowing foreground app");
+            return;
+        }
+        SEL plain = NSSelectorFromString(@"_simulateHomeButtonPress");
+        if (app && [app respondsToSelector:plain]) {
+            ((void (*)(id, SEL))objc_msgSend)(app, plain);
+            MW_LOG(@"Simulated Home button press after windowing foreground app");
+        }
+    } @catch (id e) { MW_LOG(@"home button simulation exception: %@", e); }
+}
+
+// Helper: create a windowed view from a bundle ID (also called by MWSnapManager's status-bar gesture)
+void mw_createWindowForApp(NSString *bundleID, NSString *sceneID) {
     if (!bundleID) return;
     MW_LOG(@"Creating window for %@ (scene: %@)", bundleID, sceneID);
+    BOOL wasInsideApp = !mw_is_on_home_screen();
 
     [[MWBackgrounderManager sharedInstance] setForegroundSceneID:(sceneID ?: bundleID) enabled:YES];
     [[MWBackgrounderManager sharedInstance] setForeground:bundleID enabled:YES];
     [MWSceneHelper wakeUpScene:bundleID];
+    // Leave the app immediately (while the status-bar finger is still down), not only on release.
+    if (wasInsideApp) mw_simulate_home_button();
 
     MWPassthroughWindow *hostWindow = [MWPassthroughWindow sharedInstance];
     if (!hostWindow) {
@@ -330,6 +374,11 @@ static void mw_createWindowForApp(NSString *bundleID, NSString *sceneID) {
 // ============================================================
 
 %hook SpringBoard
+- (void)_updateHomeScreenPresenceNotification:(id)arg {
+    %orig;
+    mw_update_home_overlay();
+}
+
 - (void)applicationDidFinishLaunching:(id)application {
     %orig;
 
@@ -349,7 +398,7 @@ static void mw_createWindowForApp(NSString *bundleID, NSString *sceneID) {
         vc.view.backgroundColor = [UIColor clearColor];
     }
 
-    window.windowLevel = UIWindowLevelAlert - 1;
+    window.windowLevel = kMWHostWindowLevel;
     [MWPassthroughWindow setSharedInstance:window];
     window.hidden = NO;
     mw_startFollowingDisplay();
@@ -760,7 +809,7 @@ static void mw_setupPassthroughWindowIfNeeded(void) {
         vc.view = ptView;
         vc.view.backgroundColor = [UIColor clearColor];
     }
-    window.windowLevel = UIWindowLevelAlert - 1;
+    window.windowLevel = kMWHostWindowLevel;
     [MWPassthroughWindow setSharedInstance:window];
     window.hidden = NO;
     mw_startFollowingDisplay();
