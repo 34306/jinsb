@@ -513,7 +513,8 @@ function functionsFor(tweak) {
       if (!Number.isInteger(one.arg) || one.arg < 0 || (types(text(C('method_getTypeEncoding', f.method)))[one.arg + 3] || '')[0] !== '@') { say(id, 'filter: ' + f.title + ' has no object as argument ' + n); return () => {}; }
       try { const k = keep(String(format)); one.test = mo(CLASS('NSPredicate'), 'predicateWithFormat:', k.p); C('objc_retain', one.test.p); } catch (e) { say(id, 'filter: ' + e); return () => {}; } install(tweak, f, one); return on => { if (one.on === !!on) return; one.on = !!on; if (tweaks.get(id) === tweak) inform(one.rec); }; },
     views: name => views(String(name)), after: (s, fn) => { timer(tweak, Number(s), fn, false); }, every: (s, fn) => timer(tweak, Number(s), fn, true),
-    pref: key => { const v = tweak.prefs[key]; return v === undefined ? null : v; }, onPrefs: fn => { tweak.onPrefs.push(fn); }, onSwitch: fn => { tweak.onSwitch.push(fn); },
+    pref: key => { const v = tweak.prefs[key]; return v === undefined ? null : v; }, setPref: (key, v) => { change(tweak, String(key), v); },
+    onPrefs: fn => { tweak.onPrefs.push(fn); }, onSwitch: fn => { tweak.onSwitch.push(fn); },
     whenGone: () => {},                          // (nothing goes away: this engine ends with the target)
     traffic, post: name => { C('notify_post', intern(String(name))); },
     quit: why => { say(id, 'ends here: ' + why); stop(id); },      // for the tweaks of jinsb itself: a setting asks for what only the compiled one can do; the next Inject starts that
@@ -528,7 +529,7 @@ function functionsFor(tweak) {
 function scopeFor(api) {
   return new Proxy(Object.create(null), { has: (t, k) => typeof k === 'string' && k !== '__code' && (k in t || k in api || !(k in G)), get: (t, k) => typeof k !== 'string' ? undefined : k in t ? t[k] : api[k], set: (t, k, v) => { t[k] = v; return true; } });
 }
-const make = (id, prefs, source) => ({ id, active: true, prefs: JSON.parse(prefs), source, onPrefs: [], onSwitch: [], timers: new Set() });
+const make = (id, prefs, source) => ({ id, active: true, prefs: JSON.parse(prefs), source, onPrefs: [], onSwitch: [], timers: new Set(), changed: new Map(), told: false });
 function start(id, prefs, source) {              // both texts as they are
   let tweak = tweaks.get(id); if (tweak && tweak.source === source) { setPrefs(id, prefs); setActive(id, true); return 'here already'; }
   if (tweak) stop(id);                           // another version of it
@@ -536,8 +537,18 @@ function start(id, prefs, source) {              // both texts as they are
   try { within(tweak, () => new Function('__scope', 'with (__scope) {' + source + '\n}\n//# sourceURL=jinsb://' + id + '/tweak.js')(scopeFor(functionsFor(tweak)))); return 'started'; } catch (e) { say(id, 'start: ' + e); stop(id); return 'failed: ' + e; }       // (nothing of it stays: another engine takes it)
 }
 const touched = t => [...hooks.values()].filter(r => r.layers.some(l => l.tweak === t) || r.fixed.some(x => x.tweak === t));
-function setPrefs(id, prefs) { const t = tweaks.get(id); if (!t || JSON.stringify(t.prefs) === prefs) return; t.prefs = JSON.parse(prefs); if (t.active) for (const fn of t.onPrefs) attempt(t, 'onPrefs', fn); }
-function setActive(id, on) { const t = tweaks.get(id); if (!t || t.active === !!on) return; t.active = !!on; touched(t).forEach(refresh); for (const fn of t.onSwitch) attempt(t, 'onSwitch', fn, t.active); }
+// setPref(): the settings are jinsb's, which may be closed. A change counts here at once, and jinsb takes it over when it asks
+// (changes()). Until then the old value may come from there again: it does not undo the change, a value the user has chosen does.
+function change(t, key, v) {
+  if (!/^(string|number|boolean)$/.test(typeof v) || v !== v || Math.abs(v) === Infinity) { say(t.id, 'setPref: a text, a number or true/false is needed'); return; }
+  if (key[0] === '_' || !(key in t.prefs)) { say(t.id, 'setPref: no such setting'); return; } if (t.prefs[key] === v) return;
+  const c = t.changed.get(key); t.changed.set(key, { was: c ? c.was : t.prefs[key], v }); t.prefs[key] = v;
+  if (!t.told) { t.told = true; timer(t, 0, () => { t.told = false; for (const fn of t.onPrefs) attempt(t, 'onPrefs', fn); }, false); }
+}
+function changes() { const out = []; for (const t of tweaks.values()) { for (const [key, c] of t.changed) out.push([t.id, key, c.v]); t.changed.clear(); } return out.length ? JSON.stringify(out) : ''; }
+function setPrefs(id, prefs) { const t = tweaks.get(id); if (!t) return; const now = JSON.parse(prefs); for (const [key, c] of [...t.changed]) if (now[key] === c.was) now[key] = c.v; else t.changed.delete(key);
+  if (JSON.stringify(t.prefs) === JSON.stringify(now)) return; t.prefs = now; if (t.active) for (const fn of t.onPrefs) attempt(t, 'onPrefs', fn); }
+function setActive(id, on) { const t = tweaks.get(id); if (!t || t.active === !!on) return; t.active = !!on; t.told = false; touched(t).forEach(refresh); for (const fn of t.onSwitch) attempt(t, 'onSwitch', fn, t.active); }
 function stop(id) {                              // nothing of the tweak is left, but what its script does not undo in onSwitch
   const t = tweaks.get(id); if (!t) return; setActive(id, false); for (const x of [...t.timers]) x.stop();
   for (const r of touched(t)) { r.layers = r.layers.filter(l => l.tweak !== t); r.fixed = r.fixed.filter(x => x.tweak !== t); } tweaks.delete(id);
@@ -550,7 +561,7 @@ function evaluate(code) {
 
 context = m(CLASS('JSContext'), 'currentContext'); if (!context || !C('class_getInstanceMethod', CLASS('JSContext'), SEL('wrapperForObjCObject:'))) return 'no exact handles';       // (only a call out of JavaScript knows its context)
 guardSetup(); ask('state');
-G.__jinsb = { build: G.__build, start, stop, stopOthers, setPrefs, setActive, switchOn: id => setActive(id, true), switchOff: id => setActive(id, false), list: () => JSON.stringify([...tweaks.values()].map(t => ({ id: t.id, active: t.active }))), log: () => [...lines.splice(0), ...ask('log').split('\n').slice(1)].join('\n'), evaluate,
+G.__jinsb = { build: G.__build, start, stop, stopOthers, setPrefs, setActive, switchOn: id => setActive(id, true), switchOff: id => setActive(id, false), list: () => JSON.stringify([...tweaks.values()].map(t => ({ id: t.id, active: t.active }))), changes, log: () => [...lines.splice(0), ...ask('log').split('\n').slice(1)].join('\n'), evaluate,
   tools: { state: () => ({ guarded, slots, free: free.length, router: JSON.parse(ask('state')) }), mem: intern, C, F, SEL, CLASS, m, mo, keep, nativeAt, wrap, unwrap, classHandle, hooks, block, types, fields } };
 return 'ready';
 })(globalThis);
