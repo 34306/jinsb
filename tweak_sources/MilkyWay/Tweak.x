@@ -535,28 +535,7 @@ void mw_createWindowForApp(NSString *bundleID, NSString *sceneID) {
 }
 %end
 
-// ============================================================
-#pragma mark - FBScene: Force foreground for managed scenes
-// ============================================================
-
-%hook FBScene
-- (void)updateSettings:(id)settings withTransitionContext:(id)ctx completion:(id)completion {
-    MWBackgrounderManager *mgr = [MWBackgrounderManager sharedInstance];
-    if ([mgr shouldKeepForeground:self]) {
-        // ALWAYS let the update through but force foreground=YES
-        // Blocking updates prevents RunningBoard from keeping the process alive
-        @try {
-            id mutableSettings = [settings mutableCopy];
-            if (mutableSettings && [mutableSettings respondsToSelector:@selector(setForeground:)]) {
-                [mutableSettings setForeground:YES];
-                %orig(mutableSettings, ctx, completion);
-                return;
-            }
-        } @catch (NSException *e) {}
-    }
-    %orig;
-}
-%end
+// (FBScene updateSettings hook removed: mutating/hooking these settings while FBScene invalidates traps in _beginUpdate.)
 
 // ============================================================
 #pragma mark - UIMutableApplicationSceneSettings: Force foreground
@@ -618,13 +597,25 @@ void mw_createWindowForApp(NSString *bundleID, NSString *sceneID) {
     if ([self respondsToSelector:@selector(bundleIdentifier)]) {
         NSString *bid = [self bundleIdentifier];
         if (bid) {
-            [mgr setForeground:bid enabled:NO];
+            [mgr clearForegroundForBundleID:bid];
+            [MWSceneHelper unregisterForegroundScene:nil bundleID:bid];
+            [MWSceneHelper stopKeepAliveForBundleID:bid];
+            UIView *hostRoot = [MWPassthroughWindow contentHolder] ?: (UIView *)[MWPassthroughWindow sharedInstance];
+            if (hostRoot) {
+                for (UIView *v in [hostRoot.subviews copy]) {
+                    if ([v isKindOfClass:[MWWindowView class]] &&
+                        [[(MWWindowView *)v bundleIdentifier] isEqualToString:bid]) {
+                        @try { [(MWWindowView *)v mw_closeForApplicationTermination]; } @catch (id e) {}
+                    }
+                }
+            }
             [MWPassthroughWindow removeWindowedId:bid];
             // Clean up RBS assertion
             id assertion = _activeAssertions[bid];
             if (assertion && [assertion respondsToSelector:@selector(invalidate)])
                 [assertion invalidate];
             [_activeAssertions removeObjectForKey:bid];
+            mw_update_home_overlay();
         }
     }
     %orig;
@@ -689,7 +680,14 @@ void mw_createWindowForApp(NSString *bundleID, NSString *sceneID) {
 %hook FBSceneLayerManager
 - (void)_setLayers:(id)layers {
     %orig;
-    [MWPassthroughWindow notifyUpdateLayers];
+    @try {
+        if (!layers) return;
+        if ([layers respondsToSelector:@selector(count)] && [(id)layers count] == 0) return;
+        id scn = nil;
+        if ([self respondsToSelector:@selector(scene)]) scn = [(id)self scene];
+        if (scn && [scn respondsToSelector:@selector(isValid)] && ![scn isValid]) return;
+        [MWPassthroughWindow notifyUpdateLayers];
+    } @catch (id e) {}
 }
 %end
 

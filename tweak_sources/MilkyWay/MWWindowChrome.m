@@ -14,21 +14,16 @@ CGFloat mw_title_bar_height(void) {
 
 void mw_animate_spring(CGFloat response, CGFloat dampingFraction, void (^animations)(void), void (^completion)(BOOL finished)) {
     if (response < 0.001) response = 0.001;
+    CGFloat zeta = MAX(dampingFraction, 0.001);
+    // UIKit's old spring API solves for stiffness from a total settling duration T, targeting 0.075% of the
+    // remaining distance. SwiftUI's response is the undamped period 2*pi/omega, so convert T -> response:
+    // exp(-zeta * omega * T) = 0.00075  =>  T = -ln(0.00075) * response / (2*pi*zeta).
     CGFloat omega = 2.0 * M_PI / response;
-    CGFloat stiffness = omega * omega;
-    CGFloat damping = 2.0 * dampingFraction * omega; // 4*pi*ratio/response
-    UISpringTimingParameters *params = [[UISpringTimingParameters alloc] initWithMass:1.0
-                                                                           stiffness:stiffness
-                                                                             damping:damping
-                                                                     initialVelocity:CGVectorMake(0.0, 0.0)];
-    UIViewPropertyAnimator *animator = [[UIViewPropertyAnimator alloc] initWithDuration:0.0 timingParameters:params];
-    if (animations) [animator addAnimations:animations];
-    if (completion) {
-        [animator addCompletion:^(UIViewAnimatingPosition finalPosition) {
-            completion(finalPosition == UIViewAnimatingPositionEnd);
-        }];
-    }
-    [animator startAnimation];
+    CGFloat duration = (zeta < 1.0) ? (-log(0.00075) / (zeta * omega)) : (6.9078 / omega);
+    [UIView animateWithDuration:duration delay:0.0
+         usingSpringWithDamping:MIN(zeta, 1.0) initialSpringVelocity:0.0
+                        options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
+                     animations:animations completion:completion];
 }
 
 #pragma mark - Glass helpers

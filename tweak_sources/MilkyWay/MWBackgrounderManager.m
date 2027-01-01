@@ -41,6 +41,15 @@
     return [self.foregroundSceneIDs containsObject:sceneID];
 }
 
+- (void)clearForegroundForBundleID:(NSString *)bundleID {
+    if (!bundleID) return;
+    [self.foregroundBundleIDs removeObject:bundleID];
+    for (NSString *sid in [self.foregroundSceneIDs copy]) {
+        if ([sid isEqualToString:bundleID] || [sid containsString:bundleID])
+            [self.foregroundSceneIDs removeObject:sid];
+    }
+}
+
 - (BOOL)shouldKeepForeground:(FBScene *)scene {
     NSString *identifier = MW_GetIvar(scene, "_identifier");
     if (!identifier && [scene respondsToSelector:@selector(identifier)]) {

@@ -10,6 +10,7 @@
 - (BOOL)isForeground:(NSString *)bundleID;
 - (void)setForegroundSceneID:(NSString *)sceneID enabled:(BOOL)enabled;
 - (BOOL)isForegroundScene:(NSString *)sceneID;
+- (void)clearForegroundForBundleID:(NSString *)bundleID;
 - (BOOL)shouldKeepForeground:(FBScene *)scene;
 
 @end

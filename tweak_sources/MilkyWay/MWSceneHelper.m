@@ -448,7 +448,7 @@ static id mw_find_scene_manager_in_scene(id scene, id *outDelegate) {
 
 + (void)setSceneForeground:(FBScene *)scene foreground:(BOOL)fg {
     if (!scene) return;
-
+    @try { if ([scene respondsToSelector:@selector(isValid)] && ![(id)scene isValid]) return; } @catch (id e) { return; }
     @try {
         // Use [scene settings] → mutableCopy → setForeground: → updateSettings
         // (IDA-verified pattern for iOS 26)
@@ -631,28 +631,32 @@ static id mw_find_scene_manager_in_scene(id scene, id *outDelegate) {
 
 + (void)unregisterForegroundScene:(FBScene *)scene bundleID:(NSString *)bundleID {
     if (!bundleID) return;
+    extern void mw_forget_scene_state_for_bundle(NSString *bundleID);
+    mw_forget_scene_state_for_bundle(bundleID);
     @try {
         id handle = mw_handle_by_bid[bundleID];
-        if (!handle) return;
-        id mgr = [self _sceneManager];
-        if (mgr) {
-            for (NSString *nm in @[@"_externalApplicationSceneHandles", @"_externalForegroundApplicationSceneHandles"]) {
-                id set = nil;
-                @try { set = MW_GetIvar(mgr, nm.UTF8String); } @catch (id e) {}
-                if (set && [set respondsToSelector:@selector(removeObject:)]) [(id)set removeObject:handle];
-            }
-            if ([mgr respondsToSelector:@selector(_removeReportedForegroundExternalApplicationSceneHandle:)])
-                [(id)mgr _removeReportedForegroundExternalApplicationSceneHandle:handle];
-            else {
-                id set = nil;
-                @try { set = MW_GetIvar(mgr, "_reportedExternalForegroundApplicationSceneHandles"); } @catch (id e) {}
-                if (set && [set respondsToSelector:@selector(removeObject:)]) [(id)set removeObject:handle];
+        if (handle) {
+            id mgr = [self _sceneManager];
+            if (mgr) {
+                for (NSString *nm in @[@"_externalApplicationSceneHandles", @"_externalForegroundApplicationSceneHandles"]) {
+                    id set = nil;
+                    @try { set = MW_GetIvar(mgr, nm.UTF8String); } @catch (id e) {}
+                    if (set && [set respondsToSelector:@selector(removeObject:)]) [(id)set removeObject:handle];
+                }
+                if ([mgr respondsToSelector:@selector(_removeReportedForegroundExternalApplicationSceneHandle:)])
+                    [(id)mgr _removeReportedForegroundExternalApplicationSceneHandle:handle];
+                else {
+                    id set = nil;
+                    @try { set = MW_GetIvar(mgr, "_reportedExternalForegroundApplicationSceneHandles"); } @catch (id e) {}
+                    if (set && [set respondsToSelector:@selector(removeObject:)]) [(id)set removeObject:handle];
+                }
             }
         }
         [mw_handle_by_bid removeObjectForKey:bundleID];
         [mw_handle_order removeObject:bundleID];
         [mw_logged_register removeObject:bundleID];
         [mw_updater_by_bid removeObjectForKey:bundleID];
+        [self stopKeepAliveForBundleID:bundleID];
         NSLog(@"[MilkyWay] unregistered scene handle for %@ (remaining=%@)", bundleID, mw_handle_order);
         mw_update_foreground_attribution();
     } @catch (id e) {
@@ -677,6 +681,7 @@ static NSMutableDictionary *_keepAliveTimers = nil;
         @try {
             FBScene *scene = [self getFBScene:bundleID];
             if (!scene) return;
+            if ([scene respondsToSelector:@selector(isValid)] && ![(id)scene isValid]) return;
             [self setSceneForeground:scene foreground:YES];
             @try { [self registerForegroundScene:scene bundleID:bundleID]; } @catch (id e) {}
         } @catch (id e) {}

@@ -151,6 +151,22 @@ void mw_set_selection_path_for_scene(NSString *sceneIdent, id vc) {
     }
 }
 
+void mw_forget_scene_state_for_bundle(NSString *bundleID) {
+    if (!bundleID.length) return;
+    @synchronized(mw_deferringConfiguredScenes ?: (mw_deferringConfiguredScenes = [NSMutableSet set])) {
+        if (mw_deferringConfiguredScenes) {
+            for (NSString *ident in [mw_deferringConfiguredScenes allObjects])
+                if ([ident containsString:bundleID]) [mw_deferringConfiguredScenes removeObject:ident];
+        }
+    }
+    @synchronized(mw_selPathLock ?: (mw_selPathLock = [NSLock new])) {
+        if (mw_selPathByScene) {
+            for (NSString *ident in [mw_selPathByScene allKeys])
+                if ([ident containsString:bundleID]) [mw_selPathByScene removeObjectForKey:ident];
+        }
+    }
+}
+
 static id mw_get_selection_path_for_scene(NSString *sceneIdent) {
     if (!sceneIdent) return nil;
     id vc = nil;

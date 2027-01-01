@@ -265,6 +265,14 @@ static UIEdgeInsets mw_portraitInsetsForOrientation(UIEdgeInsets insets, NSUInte
 @property (nonatomic) CGPoint mwDragTouchLocal;
 @property (nonatomic) CGAffineTransform mwDragBaseTransform;
 @property (nonatomic) BOOL mwDragActive;
+@property (nonatomic) CGFloat mwShadowTargetOpacity;
+@property (nonatomic) CGFloat mwShadowTargetRadius;
+@property (nonatomic) CGSize mwShadowTargetOffset;
+@property (nonatomic, strong) NSTimer *mwDragSpringTimer;
+@property (nonatomic) CGPoint mwSpringPos;
+@property (nonatomic) CGPoint mwSpringTarget;
+@property (nonatomic) CGPoint mwSpringVel;
+@property (nonatomic) CFTimeInterval mwSpringLastTime;
 @property (nonatomic) CGSize mwShadowPathSize;
 @property (nonatomic) CGFloat mwShadowPathRadius;
 @property (nonatomic, strong) NSArray<UIView *> *resizeHandles;
@@ -1991,6 +1999,9 @@ static void mw_start_diag_timer(void) {
     self.layer.shadowOpacity = 0.30f;
     self.layer.shadowRadius = 16.0;
     self.layer.shadowOffset = CGSizeMake(0.0, 16.0);
+    self.mwShadowTargetOpacity = 0.30;
+    self.mwShadowTargetRadius = 16.0;
+    self.mwShadowTargetOffset = CGSizeMake(0.0, 16.0);
     // Do not clip the root: the traffic-light press bubble and resize borders grow beyond the window bounds.
     self.clipsToBounds = NO;
     self.isAspectLock = YES;
@@ -2147,9 +2158,126 @@ static void mw_start_diag_timer(void) {
 }
 
 - (void)mw_applyWindowShadowForDragging:(BOOL)dragging {
-    self.layer.shadowOpacity = self.mwSnapped ? 0.0f : (dragging ? 0.10f : 0.30f);
-    self.layer.shadowRadius = dragging ? 28.0 : 16.0;
-    self.layer.shadowOffset = CGSizeMake(0.0, dragging ? 24.0 : 16.0);
+    CGFloat opacity = self.mwSnapped ? 0.0 : (dragging ? 0.10 : 0.30);
+    CGFloat radius = dragging ? 28.0 : 16.0;
+    CGSize offset = CGSizeMake(0.0, dragging ? 24.0 : 16.0);
+    self.mwShadowTargetOpacity = opacity;
+    self.mwShadowTargetRadius = radius;
+    self.mwShadowTargetOffset = offset;
+    self.layer.shadowOpacity = (float)opacity;
+    self.layer.shadowRadius = radius;
+    self.layer.shadowOffset = offset;
+}
+
+- (CASpringAnimation *)mw_makeSpringAnimationForKeyPath:(NSString *)keyPath
+                                               response:(CGFloat)response
+                                                damping:(CGFloat)dampingFraction
+                                                    key:(NSString *)key {
+    CGFloat omega = 2.0 * M_PI / MAX(response, 0.001);
+    CASpringAnimation *a = [CASpringAnimation animationWithKeyPath:keyPath];
+    a.mass = 1.0;
+    a.stiffness = omega * omega;
+    a.damping = 2.0 * dampingFraction * omega;
+    a.initialVelocity = 0.0;
+    a.duration = a.settlingDuration;
+    if (key.length) [self.layer addAnimation:a forKey:key]; // caller sets values first
+    return a;
+}
+
+- (void)mw_stopDragSpring {
+    [self.mwDragSpringTimer invalidate];
+    self.mwDragSpringTimer = nil;
+}
+
+- (void)mw_stepDragSpringTimer:(NSTimer *)timer {
+    CFTimeInterval now = CACurrentMediaTime();
+    CFTimeInterval dt = now - self.mwSpringLastTime;
+    self.mwSpringLastTime = now;
+    if (dt <= 0.0) return;
+    if (dt > 0.05) dt = 0.05;
+    CGFloat omega = 2.0 * M_PI / MAX(kMWWindowDragResponse, 0.001);
+    CGFloat stiffness = omega * omega;
+    CGFloat damping = 2.0 * kMWWindowDragDamping * omega;
+    int steps = dt > (1.0 / 80.0) ? 2 : 1;
+    CGFloat h = dt / (CGFloat)steps;
+    CGPoint pos = self.mwSpringPos, vel = self.mwSpringVel, target = self.mwSpringTarget;
+    for (int i = 0; i < steps; i++) {
+        CGFloat ax = -stiffness * (pos.x - target.x) - damping * vel.x;
+        CGFloat ay = -stiffness * (pos.y - target.y) - damping * vel.y;
+        vel.x += ax * h;
+        vel.y += ay * h;
+        pos.x += vel.x * h;
+        pos.y += vel.y * h;
+    }
+    self.mwSpringPos = pos;
+    self.mwSpringVel = vel;
+    self.center = pos;
+    if (!self.mwDragActive) {
+        CGFloat dx = pos.x - target.x, dy = pos.y - target.y;
+        CGFloat dist = sqrt(dx * dx + dy * dy);
+        CGFloat speed = sqrt(vel.x * vel.x + vel.y * vel.y);
+        if (dist < 0.35 && speed < 1.5) {
+            self.mwSpringPos = target;
+            self.mwSpringVel = CGPointZero;
+            self.center = target;
+            [self mw_stopDragSpring];
+        }
+    }
+}
+
+- (void)mw_springSetDragCenter:(CGPoint)target response:(CGFloat)response damping:(CGFloat)dampingFraction {
+    self.mwSpringTarget = target;
+    if (!self.mwDragSpringTimer) {
+        self.mwSpringPos = self.center;
+        self.mwSpringVel = CGPointZero;
+        self.mwSpringLastTime = CACurrentMediaTime();
+        NSTimer *timer = [NSTimer timerWithTimeInterval:1.0 / 120.0 target:self
+                                               selector:@selector(mw_stepDragSpringTimer:) userInfo:nil repeats:YES];
+        self.mwDragSpringTimer = timer;
+        [[NSRunLoop mainRunLoop] addTimer:timer forMode:NSRunLoopCommonModes];
+    }
+}
+
+- (void)mw_springSetDragTransform:(CGAffineTransform)target response:(CGFloat)response damping:(CGFloat)dampingFraction {
+    CALayer *layer = self.layer;
+    CATransform3D from = CATransform3DMakeAffineTransform(self.transform);
+    CATransform3D to = CATransform3DMakeAffineTransform(target);
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    self.transform = target;
+    [CATransaction commit];
+    CASpringAnimation *a = [self mw_makeSpringAnimationForKeyPath:@"transform" response:response damping:dampingFraction key:nil];
+    a.fromValue = [NSValue valueWithCATransform3D:from];
+    a.toValue = [NSValue valueWithCATransform3D:to];
+    [layer addAnimation:a forKey:@"mwDragTransform"];
+}
+
+- (void)mw_springSetShadowDragging:(BOOL)dragging response:(CGFloat)response damping:(CGFloat)dampingFraction {
+    CALayer *layer = self.layer;
+    CGFloat toOpacity = self.mwSnapped ? 0.0 : (dragging ? 0.10 : 0.30);
+    CGFloat toRadius = dragging ? 28.0 : 16.0;
+    CGSize toOffset = CGSizeMake(0.0, dragging ? 24.0 : 16.0);
+    CGFloat fromOpacity = self.mwShadowTargetOpacity;
+    CGFloat fromRadius = self.mwShadowTargetRadius;
+    CGSize fromOffset = self.mwShadowTargetOffset;
+    self.mwShadowTargetOpacity = toOpacity;
+    self.mwShadowTargetRadius = toRadius;
+    self.mwShadowTargetOffset = toOffset;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    layer.shadowOpacity = (float)toOpacity;
+    layer.shadowRadius = toRadius;
+    layer.shadowOffset = toOffset;
+    [CATransaction commit];
+    CASpringAnimation *a = [self mw_makeSpringAnimationForKeyPath:@"shadowOpacity" response:response damping:dampingFraction key:nil];
+    a.fromValue = @(fromOpacity); a.toValue = @(toOpacity);
+    [layer addAnimation:a forKey:@"mwDragShadowOpacity"];
+    CASpringAnimation *b = [self mw_makeSpringAnimationForKeyPath:@"shadowRadius" response:response damping:dampingFraction key:nil];
+    b.fromValue = @(fromRadius); b.toValue = @(toRadius);
+    [layer addAnimation:b forKey:@"mwDragShadowRadius"];
+    CASpringAnimation *c = [self mw_makeSpringAnimationForKeyPath:@"shadowOffset" response:response damping:dampingFraction key:nil];
+    c.fromValue = [NSValue valueWithCGSize:fromOffset]; c.toValue = [NSValue valueWithCGSize:toOffset];
+    [layer addAnimation:c forKey:@"mwDragShadowOffset"];
 }
 
 - (void)mw_updateWindowCornerRounding {
@@ -2668,6 +2796,7 @@ static void mw_start_diag_timer(void) {
 
 - (void)updateContentViewFrame:(CGRect)frame {
     if (!self.scene) return;
+    @try { if ([self.scene respondsToSelector:@selector(isValid)] && ![(id)self.scene isValid]) return; } @catch (id e) { return; }
     @try {
         if (frame.size.width < 1.0 || frame.size.height < 1.0) return;
         id base = [self.scene respondsToSelector:@selector(settings)] ? [self.scene settings] : nil;
@@ -2808,6 +2937,7 @@ static void mw_start_diag_timer(void) {
 - (void)updateLayers {
     if (!self.isOpen) return;
     if (!self.scene) return;
+    @try { if ([self.scene respondsToSelector:@selector(isValid)] && ![(id)self.scene isValid]) return; } @catch (id e) { return; }
 
     if (self.mwNativeSceneView) {
         mw_start_diag_timer();
@@ -3007,6 +3137,7 @@ static void mw_start_diag_timer(void) {
     if (gesture.state == UIGestureRecognizerStateBegan) {
         if (self.mwDragActive) return;
         self.mwDragActive = YES;
+        [self mw_stopDragSpring];
         self.mwDragRestingCenter = self.center;
         self.mwDragUnscaledCenter = self.center;
         self.mwDragTouchLocal = [gesture locationInView:self];
@@ -3017,11 +3148,9 @@ static void mw_start_diag_timer(void) {
         CGPoint target = CGPointMake(self.mwDragRestingCenter.x + (1.0 - kMWWindowDragScale) * v.x,
                                      self.mwDragRestingCenter.y + (1.0 - kMWWindowDragScale) * v.y);
         CGAffineTransform scaled = CGAffineTransformScale(self.mwDragBaseTransform, kMWWindowDragScale, kMWWindowDragScale);
-        mw_animate_spring(kMWWindowDragResponse, kMWWindowDragDamping, ^{
-            self.center = target;
-            self.transform = scaled;
-            [self mw_applyWindowShadowForDragging:YES];
-        }, nil);
+        [self mw_springSetDragCenter:target response:kMWWindowDragResponse damping:kMWWindowDragDamping];
+        [self mw_springSetDragTransform:scaled response:kMWWindowDragResponse damping:kMWWindowDragDamping];
+        [self mw_springSetShadowDragging:YES response:kMWWindowDragResponse damping:kMWWindowDragDamping];
     } else if (gesture.state == UIGestureRecognizerStateEnded ||
                gesture.state == UIGestureRecognizerStateCancelled ||
                gesture.state == UIGestureRecognizerStateFailed) {
@@ -3030,11 +3159,9 @@ static void mw_start_diag_timer(void) {
         CGPoint finalCenter = self.mwDragUnscaledCenter;
         self.mwDragRestingCenter = finalCenter;
         CGAffineTransform baseTransform = self.mwDragBaseTransform;
-        mw_animate_spring(kMWWindowDragResponse, kMWWindowDragDamping, ^{
-            self.center = finalCenter;
-            self.transform = baseTransform;
-            [self mw_applyWindowShadowForDragging:NO];
-        }, nil);
+        [self mw_springSetDragCenter:finalCenter response:kMWWindowDragResponse damping:kMWWindowDragDamping];
+        [self mw_springSetDragTransform:baseTransform response:kMWWindowDragResponse damping:kMWWindowDragDamping];
+        [self mw_springSetShadowDragging:NO response:kMWWindowDragResponse damping:kMWWindowDragDamping];
     }
 }
 
@@ -3068,11 +3195,11 @@ static void mw_start_diag_timer(void) {
                                      self.mwDragUnscaledCenter.y + (1.0 - kMWWindowDragScale) * v.y);
         CGAffineTransform scaled = CGAffineTransformScale(self.mwDragBaseTransform, kMWWindowDragScale, kMWWindowDragScale);
         // Spring-follow the finger (SwiftUI spring(response: 0.4, dampingFraction: 0.55)).
-        mw_animate_spring(kMWWindowDragResponse, kMWWindowDragDamping, ^{
-            self.center = target;
-            self.transform = scaled;
-            if (scaleStartedHere) [self mw_applyWindowShadowForDragging:YES];
-        }, nil);
+        [self mw_springSetDragCenter:target response:kMWWindowDragResponse damping:kMWWindowDragDamping];
+        if (scaleStartedHere) {
+            [self mw_springSetDragTransform:scaled response:kMWWindowDragResponse damping:kMWWindowDragDamping];
+            [self mw_springSetShadowDragging:YES response:kMWWindowDragResponse damping:kMWWindowDragDamping];
+        }
     } else if (gesture.state == UIGestureRecognizerStateEnded) {
         CGPoint translation = [gesture translationInView:parent];
         CGPoint finalCenter = CGPointMake(self.mwDragRestingCenter.x + translation.x,
@@ -3081,10 +3208,8 @@ static void mw_start_diag_timer(void) {
         self.mwDragRestingCenter = finalCenter;
         if (!self.mwDragActive) {
             // Press already ended first; settle to the final pan translation too.
-            mw_animate_spring(kMWWindowDragResponse, kMWWindowDragDamping, ^{
-                self.center = finalCenter;
-                [self mw_applyWindowShadowForDragging:NO];
-            }, nil);
+            [self mw_springSetDragCenter:finalCenter response:kMWWindowDragResponse damping:kMWWindowDragDamping];
+            [self mw_springSetShadowDragging:NO response:kMWWindowDragResponse damping:kMWWindowDragDamping];
         }
     }
 }
@@ -3169,6 +3294,7 @@ static void mw_start_diag_timer(void) {
 - (void)closeButtonAction:(id)sender {
     if (self.mwClosing) return;
     self.mwClosing = YES;
+    [self mw_stopDragSpring];
     if (self.resizeModeActive) [self mw_setResizeModeActive:NO animated:NO];
     [self.trafficLights resetPressedState];
     [self.resizeLights resetPressedState];
@@ -3210,6 +3336,39 @@ static void mw_start_diag_timer(void) {
     }];
 }
 
+- (void)mw_closeForApplicationTermination {
+    if (self.mwClosing) return;
+    self.mwClosing = YES;
+    [self mw_stopDragSpring];
+    if (self.resizeModeActive) [self mw_setResizeModeActive:NO animated:NO];
+    [self.trafficLights resetPressedState];
+    [self.resizeLights resetPressedState];
+    if (self.foregroundAssertion) {
+        if ([self.foregroundAssertion respondsToSelector:@selector(invalidate)]) [self.foregroundAssertion invalidate];
+        self.foregroundAssertion = nil;
+    }
+    if (self.processAssertion) {
+        if ([self.processAssertion respondsToSelector:@selector(invalidate)]) [self.processAssertion invalidate];
+        self.processAssertion = nil;
+    }
+    [self mw_invalidateKeyboardPresenter];
+    if (self.mwKeyboardWindow) {
+        [self.mwKeyboardWindow setHidden:YES];
+        for (UIView *sub in [self.mwKeyboardWindow.subviews copy]) [sub removeFromSuperview];
+        self.mwKeyboardWindow = nil;
+    }
+    if (self.mwNativeSceneView) {
+        if ([self.contentView respondsToSelector:@selector(invalidate)]) [(id)self.contentView invalidate];
+        self.mwNativeSceneView = nil;
+        self.mwNativeSceneViewController = nil;
+    } else {
+        for (UIView *sub in [self.contentView.subviews copy]) [sub removeFromSuperview];
+        if ([self.contentView respondsToSelector:@selector(invalidate)]) [(id)self.contentView invalidate];
+    }
+    [self.contentView removeFromSuperview];
+    [self removeFromSuperview];
+}
+
 - (void)mw_finishClose {
     // Release assertions
     if (self.foregroundAssertion) {
@@ -3224,19 +3383,14 @@ static void mw_start_diag_timer(void) {
     }
     // Note: static assertion dict cleaned up by Tweak.x _didExitWithContext hook
 
-    [MWSceneHelper unregisterForegroundScene:self.scene bundleID:self.bundleIdentifier];
-
-    // Stop keep-alive timer
-    [MWSceneHelper stopKeepAliveForBundleID:self.bundleIdentifier];
-
     NSString *sceneID = [self.scene identifier];
-    if (sceneID) {
-        [[MWBackgrounderManager sharedInstance] setForegroundSceneID:sceneID enabled:NO];
-        [MWSceneHelper sleepScene:self.bundleIdentifier];
-    }
-    // Also stop forcing this bundle foreground. Without this the scene-deactivation hook keeps blocking every
-    // SpringBoard scene transition after the window is gone (which hangs and resprings SpringBoard).
-    [[MWBackgrounderManager sharedInstance] setForeground:self.bundleIdentifier enabled:NO];
+    // Clear foreground tracking first: unregister/sleep must not be overridden back to foreground=YES by the
+    // FBScene updateSettings hook, or the app is left in a stale foreground state after closing/killing it.
+    [[MWBackgrounderManager sharedInstance] clearForegroundForBundleID:self.bundleIdentifier];
+    if (sceneID) [[MWBackgrounderManager sharedInstance] setForegroundSceneID:sceneID enabled:NO];
+    [MWSceneHelper unregisterForegroundScene:self.scene bundleID:self.bundleIdentifier];
+    [MWSceneHelper stopKeepAliveForBundleID:self.bundleIdentifier];
+    if (sceneID) [MWSceneHelper sleepScene:self.bundleIdentifier];
     [MWPassthroughWindow removeWindowedId:self.bundleIdentifier];
     mw_hide_remote_keyboard_host();
     mw_refresh_keyboard_window_level();
