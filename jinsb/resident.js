@@ -529,7 +529,13 @@ function scopeFor(api) {
   return new Proxy(Object.create(null), { has: (t, k) => typeof k === 'string' && k !== '__code' && (k in t || k in api || !(k in G)), get: (t, k) => typeof k !== 'string' ? undefined : k in t ? t[k] : api[k], set: (t, k, v) => { t[k] = v; return true; } });
 }
 const make = (id, prefs, source) => ({ id, active: true, prefs: JSON.parse(prefs), source, onPrefs: [], onSwitch: [], timers: new Set() });
-function start(id, prefs, source) {              // both texts as they are
+let coming = null;                               // a large script comes in parts, one script at a time: what is left of another one goes
+function part(id, n, text) {
+  if (n === '0') coming = { id, parts: [] }; if (!coming || coming.id !== id || coming.parts.length !== Number(n)) { coming = null; return 'not expected'; }
+  coming.parts.push(text); return 'ok';
+}
+function start(id, prefs, source, length) {      // both texts as they are. With a length the source is what came in parts
+  if (length !== undefined) { const c = coming; coming = null; source = c && c.id === id ? c.parts.join('') : ''; if (source.length !== Number(length)) return 'failed: not complete'; }
   let tweak = tweaks.get(id); if (tweak && tweak.source === source) { setPrefs(id, prefs); setActive(id, true); return 'here already'; }
   if (tweak) stop(id);                           // another version of it
   tweak = make(id, prefs, source); tweaks.set(id, tweak);
@@ -539,7 +545,7 @@ const touched = t => [...hooks.values()].filter(r => r.layers.some(l => l.tweak 
 function setPrefs(id, prefs) { const t = tweaks.get(id); if (!t || JSON.stringify(t.prefs) === prefs) return; t.prefs = JSON.parse(prefs); if (t.active) for (const fn of t.onPrefs) attempt(t, 'onPrefs', fn); }
 function setActive(id, on) { const t = tweaks.get(id); if (!t || t.active === !!on) return; t.active = !!on; touched(t).forEach(refresh); for (const fn of t.onSwitch) attempt(t, 'onSwitch', fn, t.active); }
 function stop(id) {                              // nothing of the tweak is left, but what its script does not undo in onSwitch
-  const t = tweaks.get(id); if (!t) return; setActive(id, false); for (const x of [...t.timers]) x.stop();
+  if (coming && coming.id === id) coming = null; const t = tweaks.get(id); if (!t) return; setActive(id, false); for (const x of [...t.timers]) x.stop();
   for (const r of touched(t)) { r.layers = r.layers.filter(l => l.tweak !== t); r.fixed = r.fixed.filter(x => x.tweak !== t); } tweaks.delete(id);
 }
 function stopOthers(ids) { const stay = JSON.parse(ids), gone = [...tweaks.keys()].filter(id => !stay.includes(id)); gone.forEach(stop); return gone.join(', '); }
@@ -550,7 +556,7 @@ function evaluate(code) {
 
 context = m(CLASS('JSContext'), 'currentContext'); if (!context || !C('class_getInstanceMethod', CLASS('JSContext'), SEL('wrapperForObjCObject:'))) return 'no exact handles';       // (only a call out of JavaScript knows its context)
 guardSetup(); ask('state');
-G.__jinsb = { build: G.__build, start, stop, stopOthers, setPrefs, setActive, switchOn: id => setActive(id, true), switchOff: id => setActive(id, false), list: () => JSON.stringify([...tweaks.values()].map(t => ({ id: t.id, active: t.active }))), log: () => [...lines.splice(0), ...ask('log').split('\n').slice(1)].join('\n'), evaluate,
+G.__jinsb = { build: G.__build, part, start, stop, stopOthers, setPrefs, setActive, switchOn: id => setActive(id, true), switchOff: id => setActive(id, false), list: () => JSON.stringify([...tweaks.values()].map(t => ({ id: t.id, active: t.active }))), log: () => [...lines.splice(0), ...ask('log').split('\n').slice(1)].join('\n'), evaluate,
   tools: { state: () => ({ guarded, slots, free: free.length, router: JSON.parse(ask('state')) }), mem: intern, C, F, SEL, CLASS, m, mo, keep, nativeAt, wrap, unwrap, classHandle, hooks, block, types, fields } };
 return 'ready';
 })(globalThis);

@@ -442,7 +442,7 @@ static ScriptTweak *make_tweak(NSString *identifier) {
 static BOOL start(NSString *identifier, NSString *script) {
     once(); if (!g_rl_ready || !script.length) return NO;
     @synchronized (gTweaks) { if (gTweaks[identifier]) { gTweaks[identifier].active = YES; return YES; } }
-    if (rl_resident_wanted() && rl_resident_start(identifier, script)) return YES;      // it lives in the target from now on (Resident.m)
+    if (rl_resident_wanted() ? rl_resident_start(identifier, script) : !rl_resident_stop(identifier)) return YES;      // it lives in the target from now on (Resident.m)
     ScriptTweak *tw = make_tweak(identifier); @synchronized (gTweaks) { gTweaks[identifier] = tw; }
     void (^run)(void) = ^{ run_guarded(tw, @"start", ^{ [tw.context evaluateScript:script withSourceURL:[NSURL URLWithString:[NSString stringWithFormat:@"jinsb://%@/tweak.js", identifier]]]; }); };
     if (rl_on_tweak_thread()) run(); else dispatch_sync(rl_tweak_queue(), run);
@@ -461,6 +461,7 @@ static BOOL for_this_target(NSDictionary *p) {
 }
 BOOL script_start(NSString *identifier) { NSDictionary *p = sources_installed_package(identifier); return p && for_this_target(p) && rl_device_fits(p[@"only"]) ? start(identifier, p[@"script"]) : NO; }
 void script_adopt(void) {
+    if (!rl_on_tweak_thread()) { dispatch_sync(rl_tweak_queue(), ^{ @autoreleasepool { script_adopt(); } }); return; }       // (see script_set_active)
     // what an earlier run of this app left in the target goes on, unless it was switched off or removed in the meantime
     NSMutableArray *on = [NSMutableArray array]; if (rl_resident_wanted()) for (NSDictionary *p in sources_installed()) if (for_this_target(p) && rl_device_fits(p[@"only"]) && rl_tweak_on(p[@"id"])) [on addObject:p[@"id"]];
 #ifndef RL_APP_ENGINE
@@ -472,12 +473,14 @@ void script_start_all(void) {
     for (NSDictionary *p in sources_installed()) {
         if (!for_this_target(p)) continue;
         if (!rl_device_fits(p[@"only"])) rl_log(@"[JS %@] is not for this device", p[@"id"]);
-        else if (rl_tweak_on(p[@"id"])) start(p[@"id"], p[@"script"]);
+        else dispatch_sync(rl_tweak_queue(), ^{ if (rl_tweak_on(p[@"id"])) script_start(p[@"id"]); });      // (asked when it is its turn: it may have been switched off or removed by then)
     }
 }
 void script_set_active(NSString *identifier, BOOL active) {
+    // Starts and switches take turns on the tweak queue: one that came in the middle of a start would find the tweak in neither engine.
+    if (!rl_on_tweak_thread()) { dispatch_async(rl_tweak_queue(), ^{ @autoreleasepool { script_set_active(identifier, active); } }); return; }
     once(); if (rl_resident_has(identifier)) {
-        if (active && !rl_resident_is_active(identifier)) dispatch_async(rl_tweak_queue(), ^{ @autoreleasepool { if (!script_start(identifier)) rl_resident_set_active(identifier, YES); } });      // (on again: with the script as it is installed now)
+        if (active && !rl_resident_is_active(identifier)) { if (!script_start(identifier)) rl_resident_set_active(identifier, YES); }      // (on again: with the script as it is installed now)
         else rl_resident_set_active(identifier, active);
         return; }
     ScriptTweak *tw; @synchronized (gTweaks) { tw = gTweaks[identifier]; }
@@ -485,8 +488,7 @@ void script_set_active(NSString *identifier, BOOL active) {
         if (tw.active == active) return;
         tw.active = active; rl_log(@"[JS %@] %@", identifier, active ? @"on" : @"off (its hooks pass the calls on)");
         // the script puts back what it changed (off) or applies it again (on)
-        void (^tell)(void) = ^{ for (ScriptFixed *f in tw.fixed) fixed_apply(tw, f); if (g_rl_ready) for (JSValue *fn in [tw.switches copy]) run_guarded(tw, @"onSwitch", ^{ [fn callWithArguments:@[@(active)]]; }); };
-        if (rl_on_tweak_thread()) tell(); else dispatch_async(rl_tweak_queue(), tell);
+        for (ScriptFixed *f in tw.fixed) fixed_apply(tw, f); if (g_rl_ready) for (JSValue *fn in [tw.switches copy]) run_guarded(tw, @"onSwitch", ^{ [fn callWithArguments:@[@(active)]]; });
     }
     else if (active) script_start(identifier);
 }

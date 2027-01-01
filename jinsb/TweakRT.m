@@ -79,8 +79,9 @@ void rl_tweak_set(NSString *name, BOOL on) { [NSUserDefaults.standardUserDefault
 static NSMutableSet<NSString *> *gCompiled;         // the names whose constructors have run
 static BOOL stays(NSString *name) { NSString *script = rl_resident_builtin(name); return script && rl_resident_start(name, script); }
 void rl_tweak_switched(NSString *name, BOOL on) {
+    if (!on) { rl_resident_set_active(name, NO); return; }      // (also while the tweaks are still being started)
     if (!g_rl_ready || !gCompiled || !rl_tweak_fits(name) || [gCompiled containsObject:name]) return;
-    if (!on) rl_resident_set_active(name, NO); else if (!stays(name)) rl_log(@"[TWEAK] %@ starts with the next Inject", name);
+    if (!stays(name)) rl_log(@"[TWEAK] %@ starts with the next Inject", name);
 }
 
 void rl_tweaks_start(void) {
