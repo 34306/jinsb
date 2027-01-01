@@ -32,7 +32,7 @@ extern void rab_shortcuts(__weak id page, void (^done)(NSArray<NSDictionary *> *
     [a addAction:[UIAlertAction actionWithTitle:T(@"Reset") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *x) { prefs_reset(self->_tweak); [self.tableView reloadData]; }]];
     [a addAction:[UIAlertAction actionWithTitle:T(@"Cancel") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
 }
-- (NSArray<NSDictionary *> *)settings { return [_rows filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSDictionary *r, id b) { return [r[@"kind"] integerValue] != PrefNote; }]]; }
+- (NSArray<NSDictionary *> *)settings { return [_rows filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSDictionary *r, id b) { PrefKind kind = [r[@"kind"] integerValue]; return kind != PrefNote && kind != PrefHidden; }]]; }
 - (NSString *)notes { NSMutableArray *a = [NSMutableArray array]; for (NSDictionary *r in _rows) if ([r[@"kind"] integerValue] == PrefNote) [a addObject:T(r[@"title"])]; return [a componentsJoinedByString:@"\n"]; }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 1; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return [self settings].count; }
@@ -44,8 +44,8 @@ static NSString *number_text(double v, double step) {       // as many decimals 
 static UIAction *message_item(NSString *text) { UIAction *a = [UIAction actionWithTitle:text image:nil identifier:nil handler:^(UIAction *act) {}]; a.attributes = UIMenuElementAttributesDisabled; return a; }
 // The button beside a text that names a shortcut. Its menu is read each time it opens. The colour is the shortcut's own:
 // it tells two with the same name apart.
-- (UIButton *)shortcutsButton:(NSString *)key field:(UITextField *)field {
-    NSString *tweak = _tweak, *idKey = prefs_shortcut_key(key); __weak typeof(self) me = self; __weak UITextField *shown = field;
+- (UIButton *)shortcutsButton:(NSDictionary *)row field:(UITextField *)field {
+    NSString *tweak = _tweak, *key = row[@"key"], *idKey = row[@"shortcutID"]; __weak typeof(self) me = self; __weak UITextField *shown = field;
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem]; [button setImage:[UIImage systemImageNamed:@"list.bullet"] forState:UIControlStateNormal]; button.accessibilityLabel = T(@"Choose a shortcut"); button.showsMenuAsPrimaryAction = YES;
     button.menu = [UIMenu menuWithChildren:@[[UIDeferredMenuElement elementWithUncachedProvider:^(void (^show)(NSArray<UIMenuElement *> *)) {
         TweakPrefsViewController *page = me; __weak id open = page ? page->_open : nil;
@@ -57,9 +57,9 @@ static UIAction *message_item(NSString *text) { UIAction *a = [UIAction actionWi
                 NSString *name = s[@"name"], *identifier = s[@"id"]; uint32_t c = (uint32_t)[s[@"color"] longLongValue]; BOOL chosen = [identifier isEqualToString:now];
                 UIColor *color = [UIColor colorWithRed:(c >> 24) / 255.0 green:(c >> 16 & 255) / 255.0 blue:(c >> 8 & 255) / 255.0 alpha:1];
                 UIAction *a = [UIAction actionWithTitle:name image:[[UIImage systemImageNamed:@"square.fill"] imageWithTintColor:color renderingMode:UIImageRenderingModeAlwaysOriginal] identifier:nil
-                                                handler:^(UIAction *act) { prefs_set(tweak, key, name); prefs_set(tweak, idKey, identifier); shown.text = name; }];
+                                                handler:^(UIAction *act) { prefs_set(tweak, idKey, identifier); prefs_set(tweak, key, name); shown.text = name; }];       // (the identifier first: it is what counts)
                 a.state = chosen ? UIMenuElementStateOn : UIMenuElementStateOff; [items addObject:a];
-                if (chosen && ![name isEqualToString:prefs_get(tweak, key)]) { prefs_set(tweak, key, name); shown.text = name; }       // renamed since
+                if (chosen && !shown.isEditing && ![name isEqualToString:prefs_get(tweak, key)]) { prefs_set(tweak, key, name); shown.text = name; }       // renamed since
             }
             show(items); }); }); });
     }]]];
@@ -96,11 +96,11 @@ static UIAction *message_item(NSString *text) { UIAction *a = [UIAction actionWi
         UITextField *field = [[UITextField alloc] initWithFrame:CGRectMake(0, 0, 190, 34)]; field.text = [value description]; field.placeholder = [r[@"default"] description];
         field.textAlignment = NSTextAlignmentRight; field.autocorrectionType = UITextAutocorrectionTypeNo; field.autocapitalizationType = UITextAutocapitalizationTypeNone; field.spellCheckingType = UITextSpellCheckingTypeNo;
         field.returnKeyType = UIReturnKeyDone; field.clearButtonMode = UITextFieldViewModeWhileEditing; field.delegate = self; field.textColor = UIColor.secondaryLabelColor;
-        [field addAction:[UIAction actionWithHandler:^(UIAction *a) { UITextField *f = a.sender; prefs_set(tweak, key, f.text.length ? f.text : nil); if (!f.text.length) f.text = [prefs_get(tweak, key) description]; }] forControlEvents:UIControlEventEditingDidEnd];
+        [field addAction:[UIAction actionWithHandler:^(UIAction *a) { UITextField *f = a.sender; if ([f.text isEqual:[prefs_get(tweak, key) description]]) return; if (r[@"shortcutID"]) prefs_set(tweak, r[@"shortcutID"], nil);       // a typed name counts as typed
+            prefs_set(tweak, key, f.text.length ? f.text : nil); if (!f.text.length) f.text = [prefs_get(tweak, key) description]; }] forControlEvents:UIControlEventEditingDidEnd];
         cell.accessoryView = field;
-        if (r[@"shortcutsFor"]) [field addAction:[UIAction actionWithHandler:^(UIAction *a) { prefs_set(tweak, prefs_shortcut_key(key), nil); }] forControlEvents:UIControlEventEditingChanged];       // a typed name counts as typed
         if ([prefs_get(tweak, r[@"shortcutsFor"]) isEqual:@"Shortcut"]) {
-            UIButton *list = [self shortcutsButton:key field:field]; UIView *both = [[UIView alloc] initWithFrame:field.frame];
+            UIButton *list = [self shortcutsButton:r field:field]; UIView *both = [[UIView alloc] initWithFrame:field.frame];
             field.frame = CGRectMake(0, 0, 152, 34); list.frame = CGRectMake(156, 0, 34, 34); [both addSubview:field]; [both addSubview:list]; cell.accessoryView = both; }
     } else if (kind == PrefChoice) {
         // a pop-up button: the options as a menu, the chosen one as its title

@@ -56,24 +56,15 @@ static WFWorkflowRunnerClient *rabRuns[2];          // the last run of "One pres
     dispatch_async(dispatch_get_main_queue(), ^{ [[objc_getClass("SBAlertItemsController") sharedInstance] activateAlertItem:[[objc_getClass("SBDismissOnlyAlertItem") alloc] initWithTitle:@"Shortcut not found" body:body]]; });
 }
 @end
-static WFWorkflowRunnerClient *rabRunner(NSString *name, NSString *identifier) {      // nil: this iOS has no such runner
-    static RABRunDelegate *delegate; if (!delegate) delegate = [RABRunDelegate new];        // (the runner does not keep it)
-    @try {
-        // The delegate's method is code of this app, which only SpringBoard's main thread can call; the runner's own queue is another thread.
-        id queue = [[objc_getClass("NSOperationQueue") mainQueue] underlyingQueue]; if (!queue) return nil;
-        id request = [[objc_getClass("WFWorkflowRunRequest") alloc] initWithInput:nil presentationMode:1]; [request setRunSource:@"action-button"];
-        id descriptor = [objc_getClass("WFWorkflowDatabaseRunDescriptor") alloc]; descriptor = identifier.length ? [descriptor initWithIdentifier:identifier] : [descriptor initWithName:name];
-        if (!request || !descriptor) return nil;
-        WFWorkflowRunnerClient *client = [[objc_getClass("WFWorkflowRunnerClient") alloc] initWithDescriptor:descriptor runRequest:request delegateQueue:queue];
-        [client setDelegate:delegate]; return [client respondsToSelector:@selector(start)] ? client : nil;
-    } @catch (NSException *e) { NSLog(@"[RealActionButton] runner: %@", e); return nil; }
-}
 static void rabShortcut(NSString *name, BOOL two) {
+    static RABRunDelegate *delegate; if (!delegate) delegate = [RABRunDelegate new];        // (the runner does not keep it)
     if ([rabRuns[two] isRunning]) { NSLog(@"[RealActionButton] the shortcut is still running"); return; }
-    if ((rabRuns[two] = rabRunner(name, rl_pref_string(RAB, two ? "doubleTargetID" : "singleTargetID")))) { [rabRuns[two] start]; return; }
-    NSLog(@"[RealActionButton] no runner for shortcuts: opening the Shortcuts app");
-    name = [name stringByAddingPercentEncodingWithAllowedCharacters:[NSCharacterSet URLQueryAllowedCharacterSet]];
-    [[UIApplication sharedApplication] openURL:[NSURL URLWithString:[@"shortcuts://run-shortcut?name=" stringByAppendingString:name]] options:@{} completionHandler:nil];
+    // The delegate's method is code of this app, which only SpringBoard's main thread can call; the runner's own queue is another thread.
+    id queue = [[objc_getClass("NSOperationQueue") mainQueue] underlyingQueue], request = [[objc_getClass("WFWorkflowRunRequest") alloc] initWithInput:nil presentationMode:1]; [request setRunSource:@"action-button"];
+    NSString *identifier = rl_pref_string(RAB, two ? "doubleTargetID" : "singleTargetID"); id descriptor = [objc_getClass("WFWorkflowDatabaseRunDescriptor") alloc]; descriptor = identifier.length ? [descriptor initWithIdentifier:identifier] : [descriptor initWithName:name];
+    WFWorkflowRunnerClient *client = queue && request && descriptor ? [[objc_getClass("WFWorkflowRunnerClient") alloc] initWithDescriptor:descriptor runRequest:request delegateQueue:queue] : nil;
+    if (!client) { NSLog(@"[RealActionButton] this iOS has no runner for shortcuts"); return; }
+    [client setDelegate:delegate]; rabRuns[two] = client; [client start];
 }
 // The shortcuts for the settings page (PrefsUI.m), on the tweak queue: @{ id, name, color }, nil if they cannot be read.
 // `done` is called once; no more waiting when `page` is gone. The call waits for another process, so a queue of
@@ -85,7 +76,7 @@ static void rabRead(NSArray<WFWorkflowDescriptor *> *all, NSMutableArray<NSDicti
     @catch (NSException *e) { NSLog(@"[RealActionButton] list of shortcuts: %@", e); done(nil); return; }
     if (end == all.count) done(list); else dispatch_async(dispatch_get_main_queue(), ^{ rabRead(all, list, end, page, done); });
 }
-static void rabAwait(NSOperation *op, id queue, __weak id page, int turns, void (^done)(NSArray<NSDictionary *> *)) {
+static void rabAwait(NSOperation *op, id queue, __weak id page, int turns, void (^done)(NSArray<NSDictionary *> *)) {       // (queue: only so that it stays until then)
     NSArray *all = nil;
     @try {
         if ([op isFinished]) all = [[(NSInvocationOperation *)op result] values];

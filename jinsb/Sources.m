@@ -263,7 +263,7 @@ NSArray<NSDictionary *> *sources_prefs_schema(NSString *identifier) {
             case PrefText: m[@"default"] = text(def) ?: @""; break;
             case PrefChoice: { NSMutableArray *options = [NSMutableArray array]; if ([r[@"options"] isKindOfClass:NSArray.class]) for (id o in r[@"options"]) if (text(o)) [options addObject:text(o)];
                 if (!options.count) continue; m[@"options"] = options; m[@"default"] = text(def) && [options containsObject:text(def)] ? text(def) : options[0]; break; }
-            case PrefNote: m[@"default"] = @""; break;
+            case PrefNote: case PrefHidden: m[@"default"] = @""; break;
         }
         [out addObject:m];
     }

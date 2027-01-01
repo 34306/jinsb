@@ -3,6 +3,22 @@
 const BUTTON = "SBActionHardwareButton", app = () => cls("UIApplication").sharedApplication();
 let button = null, down = null, holding = false, replaying = false, counter = null, theirs = 0, presses = 0, turn = 0;
 const replay = fn => { replaying = true; try { fn(); } finally { replaying = false; } };
+// A shortcut runs in the background, as from iOS's own Action button setting: VoiceShortcutClient's runner, which SpringBoard
+// uses for it. It reports on the queue it is given: a method of newClass runs on the main thread alone.
+const runs = [null, null];                                            // the last run of "One press" and of "Two presses"
+const told = newClass("JinsbShortcutRuns", "NSObject", { "workflowRunnerClient:didFinishRunningWorkflowWithError:cancelled:": ["v36@0:8@16@24B32", (self, orig, client, error) => {
+  if (!error) return; log("shortcut: " + error); if (error.code() !== 1 || error.domain() !== "WFBackgroundShortcutRunnerErrorDomain") return;      // it ran: iOS tells about its failure itself
+  // (without the shortcut's name: the lock screen shows alerts too)
+  const body = `Choose the shortcut for "${client === runs[1] ? "Two presses" : "One press"}" again in the settings of RealActionButton. A typed name must belong to only one shortcut.`;
+  cls("SBAlertItemsController").sharedInstance().activateAlertItem_(cls("SBDismissOnlyAlertItem").alloc().initWithTitle_body_("Shortcut not found", body));
+}] }).alloc().init();                                                 // (the runner does not keep it)
+function shortcut(name, two) {
+  const n = two ? 1 : 0, Runner = cls("WFWorkflowRunnerClient"), id = String(pref(two ? "doubleTargetID" : "singleTargetID") || ""); if (!Runner) { log("this iOS has no runner for shortcuts"); return; }
+  if (runs[n] && runs[n].isRunning()) { log("the shortcut is still running"); return; }
+  const request = cls("WFWorkflowRunRequest").alloc().initWithInput_presentationMode_(null, 1), which = cls("WFWorkflowDatabaseRunDescriptor").alloc(); request.setRunSource_("action-button");
+  const client = Runner.alloc().initWithDescriptor_runRequest_delegateQueue_(id ? which.initWithIdentifier_(id) : which.initWithName_(name), request, cls("NSOperationQueue").mainQueue().underlyingQueue());
+  client.setDelegate_(told); runs[n] = client; client.start();
+}
 const ACTIONS = {
   "As when held": () => { if (button) replay(() => { button.performActionsForButtonDown_(down); button.performActionsForButtonLongPress_(down); button.performActionsForButtonUp_(down); }); },
   "Flashlight": () => { const c = cls("SBUIFlashlightController").sharedInstance(); c.setLevel_(c.level() ? 0 : 4); },
@@ -12,9 +28,9 @@ const ACTIONS = {
   "Lock": () => app()._simulateLockButtonPress(),
   "ClipLog": () => post("com.34306.cliplog.toggle"),                  // (ClipLog itself runs in jinsb)
   "App": what => { if (what) app().launchApplicationWithIdentifier_suspended_(what, false); },
-  "Shortcut": what => { if (what) app().openURL_options_completionHandler_(cls("NSURL").URLWithString_("shortcuts://run-shortcut?name=" + encodeURIComponent(what)), {}, null); },
+  "Shortcut": (what, two) => { if (what) shortcut(what, two); },
 };
-function fire(two) { const action = pref(two ? "double" : "single"); log((two ? "two presses: " : "one press: ") + action); if (ACTIONS[action]) ACTIONS[action](String(pref(two ? "doubleTarget" : "singleTarget") || "")); }
+function fire(two) { const action = pref(two ? "double" : "single"); log((two ? "two presses: " : "one press: ") + action); if (ACTIONS[action]) ACTIONS[action](String(pref(two ? "doubleTarget" : "singleTarget") || ""), two); }
 function pressed() {
   const mine = ++turn; if (++presses >= 2) { presses = 0; fire(true); return; }
   if (pref("double") === "Nothing") { presses = 0; fire(false); return; }          // nothing to wait for
