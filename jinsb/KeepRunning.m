@@ -39,7 +39,7 @@
 #include <sys/sysctl.h>
 #include <sys/time.h>
 
-NSString *const kKeepRunning = @"keepRunning", *const kKeepAfterRestart = @"startAfterRestart", *const kKeepApps = @"keepTweakedApps";
+NSString *const kKeepRunning = @"keepRunning", *const kKeepAfterRestart = @"startAfterRestart", *const kKeepApps = @"keepTweakedApps", *const kAutoReinjectApps = @"autoReinjectApps";
 enum { CHECK_EVERY = 300, CHECK_FIRST = 90, UP = 5 };      // seconds; UP: what a new SpringBoard needs before anything is done to it
 extern void inject_in_background_until(double latest, void (^done)(NSString *why)); extern BOOL inject_is_busy(void); extern void MSHookMessageEx(Class cls, SEL sel, IMP imp, IMP *result);
 
@@ -183,7 +183,7 @@ static void guard_app(NSString *bundle, int pid) {
     if (!keep_is_on(kKeepApps) || g_guards[bundle]) return; protect_cards(); id a = rl_protect(pid, 40); if (!g_guards) g_guards = [NSMutableDictionary dictionary]; if (a) g_guards[bundle] = a;      // 40: iOS ends it after the ordinary apps in the background, and before anything it needs itself
     rl_log(@"[KEEP] %@ cannot be swiped away while its tweaks run%@", bundle, a ? @", and iOS ends it late when memory runs short" : @"");
 }
-void keep_app_entered(NSString *bundle, int pid) { dispatch_async(rl_tweak_queue(), ^{ @autoreleasepool { [g_guards removeObjectForKey:bundle]; guard_app(bundle, pid); } }); }
+void keep_app_entered(NSString *bundle, int pid) { dispatch_async(rl_tweak_queue(), ^{ @autoreleasepool { id old = g_guards[bundle]; if (old) { @try { [old invalidate]; } @catch (id e) { } [g_guards removeObjectForKey:bundle]; } guard_app(bundle, pid); } }); }
 static void keep_going(void) {               // on the tweak queue
     if (!running() || g_inj_local) return; BOOL apps = keep_is_on(kKeepApps), on = keep_is_on(kKeepRunning); if (on || apps) protect_cards();
     if (apps) app_each_running(^(NSString *b, int pid) { guard_app(b, pid); });
@@ -199,6 +199,7 @@ void keep_set(NSString *option, BOOL on) {
         if (on) { BOOL u = keep_is_on(@"injectUnsettled"); record(^(keep_record *r) { keep_fresh(r); r->unsettled = u; r->wanted = 0; }); }      // (wanted: once keep_going has seen that they run)
         else { g_kept = NO; for (NSString *n in @[kHold, kCheck, kSoon]) forget(n); }
     }
+    if ([option isEqualToString:kAutoReinjectApps]) { app_auto_reinject_changed(); return; }
     go_on();
 }
 void keep_settled(void) { if (keep_is_on(kKeepRunning)) record(^(keep_record *r) { r->unsettled = 0; }); }

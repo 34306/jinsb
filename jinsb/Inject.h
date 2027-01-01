@@ -18,6 +18,7 @@ uint32_t inj_state_flags(uint32_t flags);   // flags of a thread state that goes
 // An ordinary app as the target (AppEngine/): called before inject_bootstrap(). `executable` is the name of its process.
 void inject_set_target(NSString *executable, NSString *bundle, NSString *container, int arm64e);
 int inject_app_channel(void);               // after the kernel session, once the app is opened: 0 = channel and exception port stand
+int inject_app_channel_bg(int pid);         // same, waiting silently in the background until `pid` wakes or exits
 int inj_target_alive(void);                 // 0 = the app's process has ended
 NSString *inj_target_bundle(void);          // nil = SpringBoard
 extern volatile int g_inj_stopping;
