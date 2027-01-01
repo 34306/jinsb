@@ -251,6 +251,7 @@ static const CGFloat kMWBubbleSize = 80.0;
         MWGlassDotButton *dot = [[MWGlassDotButton alloc] initWithDotColor:colors[i]];
         dot.tag = i;
         dot.trafficRow = self;
+        dot.layer.zPosition = (CGFloat)i;
         dot.center = CGPointMake(kMWDotsRowInsetX + kMWDotSize / 2.0 + (CGFloat)i * kMWDotStride, kMWDotCenterY);
         [self addSubview:dot];
         [buttons addObject:dot];
@@ -300,7 +301,9 @@ static const CGFloat kMWBubbleSize = 80.0;
 }
 
 - (void)resetPressedState {
-    for (UIButton *dot in self.buttons) {
+    for (NSInteger i = 0; i < (NSInteger)self.buttons.count; i++) {
+        UIButton *dot = self.buttons[i];
+        dot.layer.zPosition = (CGFloat)i;
         if ([dot isKindOfClass:[MWGlassDotButton class]]) {
             [(MWGlassDotButton *)dot mw_cancelNativePress];
             [(MWGlassDotButton *)dot setExpanded:NO animated:NO];
@@ -317,6 +320,7 @@ static const CGFloat kMWBubbleSize = 80.0;
         // The touched control stays alive while the finger slides across sibling dots; explicitly
         // clear its native pressed/highlight/flex state when another dot takes over.
         old.highlighted = NO;
+        old.layer.zPosition = (CGFloat)self.hoveredIndex;
         if ([old isKindOfClass:[MWGlassDotButton class]]) {
             [(MWGlassDotButton *)old mw_cancelNativePress];
             [(MWGlassDotButton *)old setExpanded:NO animated:YES];
@@ -325,6 +329,8 @@ static const CGFloat kMWBubbleSize = 80.0;
     self.hoveredIndex = index;
     if (index >= 0 && index < (NSInteger)self.buttons.count) {
         UIButton *fresh = self.buttons[index];
+        // The active dot sits one level above the rest of the row, whichever dot it is.
+        fresh.layer.zPosition = (CGFloat)self.buttons.count;
         if ([fresh isKindOfClass:[MWGlassDotButton class]]) [(MWGlassDotButton *)fresh setExpanded:YES animated:YES];
     }
 }

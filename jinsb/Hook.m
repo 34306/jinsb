@@ -701,11 +701,35 @@ uint64_t rl_block_export(id blk) {
     NSString *sig = clean_sig(_Block_signature((__bridge void *)blk)); const rl_layout *L = rl_layout_for(sig.UTF8String);
     if (!L->ok || sig.length >= 0xb0) { rl_log(@"[HOOK] a block with the signature %@ cannot be passed to SpringBoard", sig); return 0; }
     if (deadman_setup()) return 0;
-    pthread_mutex_lock(&g_blklock); int k = -1; double now = CFAbsoluteTimeGetCurrent();
+    id blkCopy = [blk copy]; void *localPtr = (__bridge void *)blkCopy;
+    pthread_mutex_lock(&g_blklock); int k = -1, match = -1; double now = CFAbsoluteTimeGetCurrent();
     for (int i = 0; i < BLK_MAX; i++) { blk_slot *b = &g_bs[i]; blk_hdr *rb = (blk_hdr *)(g_pumpB.L + BLK_OFF + i * BLK_SIZE);
         if (b->local && !b->busy && now - b->last > 2 && (rb->flags & 0xfffe) == 2) { CFRelease(b->local); b->local = NULL; g_ent[b->ent].blk = NULL; g_ent[b->ent].installed = 0; }     // SpringBoard has let go of it
+        if (b->local && (void *)b->local == localPtr && match < 0) match = i;      // the same local block passed again (e.g. one handler shared by several UIActions)
         if (!b->local && k < 0) k = i; }
-    if (k < 0) { pthread_mutex_unlock(&g_blklock); rl_log(@"[HOOK] all %d block slots are held by SpringBoard", BLK_MAX); return 0; }
+    if (match >= 0) {
+        blk_slot *b = &g_bs[match]; b->busy++; b->last = now;
+        uint64_t T = g_pumpB.T + BLK_OFF + match * BLK_SIZE;
+        pthread_mutex_unlock(&g_blklock); return T;
+    }
+    if (k < 0) {
+        char dump[2048]; int off = 0, shown = 0, busy = 0, lowref = 0;
+        for (int i = 0; i < BLK_MAX; i++) {
+            blk_slot *bb = &g_bs[i]; if (!bb->local) continue;
+            if (bb->busy > 0) busy++;
+            blk_hdr *rr = (blk_hdr *)(g_pumpB.L + BLK_OFF + i * BLK_SIZE);
+            unsigned ref = (unsigned)(rr->flags & 0xfffe); if (ref == 2) lowref++;
+            if (shown < 10 && off < (int)sizeof(dump) - 180) {
+                const char *sg = _Block_signature(bb->local); if (!sg) sg = "?";
+                char sb[64]; int j = 0; for (; j < 60 && sg[j]; j++) sb[j] = (sg[j] >= 32 && sg[j] < 127) ? sg[j] : '?'; sb[j] = 0;
+                off += snprintf(dump + off, sizeof(dump) - off, " [%d busy=%d ref=%u age=%.1f sig=%s]", i, bb->busy, ref, now - bb->last, sb);
+                shown++;
+            }
+        }
+        pthread_mutex_unlock(&g_blklock);
+        rl_log(@"[HOOK] all %d block slots are held by SpringBoard (busy=%d ref2=%d):%s", BLK_MAX, busy, lowref, dump);
+        return 0;
+    }
     blk_slot *b = &g_bs[k]; uint64_t T = g_pumpB.T + BLK_OFF + k * BLK_SIZE; uint8_t *l = g_pumpB.L + BLK_OFF + k * BLK_SIZE; blk_hdr *rb = (blk_hdr *)l;
     if (!b->live) {     // first use of the slot: the parts that never change
         int e = ent_new(), gk = e < 0 ? -1 : gate_alloc(e); if (gk < 0 || gate_set(gk, retzero())) { pthread_mutex_unlock(&g_blklock); return 0; }
@@ -715,7 +739,7 @@ uint64_t rl_block_export(id blk) {
         uint64_t *desc = (uint64_t *)(l + 0x20); desc[0] = 0; desc[1] = 32; desc[2] = T + 0x48; desc[3] = 0;
         if (!b->live || !rb->isa) { b->live = 0; pthread_mutex_unlock(&g_blklock); return 0; } }
     strlcpy((char *)l + 0x48, sig.UTF8String, 0xb0); rb->reserved = 0; rb->invoke = (void *)b->live; rb->flags = (1 << 24) | (1 << 30) | 2;      // heap block, has a signature, one reference
-    b->local = (void *)CFBridgingRetain([blk copy]); b->busy = 1; b->last = now; rl_ent *h = &g_ent[b->ent]; h->lay = L; h->blk = b->local; strlcpy(h->types, sig.UTF8String, sizeof h->types); h->installed = 1;
+    b->local = (void *)CFBridgingRetain(blkCopy); b->busy = 1; b->last = now; rl_ent *h = &g_ent[b->ent]; h->lay = L; h->blk = b->local; strlcpy(h->types, sig.UTF8String, sizeof h->types); h->installed = 1;
     pthread_mutex_unlock(&g_blklock); return T;
 }
 id rl_block_import(uint64_t r, int owned) {

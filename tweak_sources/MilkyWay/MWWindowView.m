@@ -294,6 +294,9 @@ static UIEdgeInsets mw_portraitInsetsForOrientation(UIEdgeInsets insets, NSUInte
 @property (nonatomic) CGRect resizeStartFrame;
 @property (nonatomic) NSInteger mwContentMode;
 @property (nonatomic) CGFloat mwScalingFactor;
+@property (nonatomic, copy) void (^mwScalingMenuHandler)(UIAction *action);
+@property (nonatomic, strong) UIAction *mwScalingModeAction;
+@property (nonatomic, strong) NSArray<UIAction *> *mwScalingFactorActions;
 @property (nonatomic) CGSize mwOriginalSceneSize;
 @property (nonatomic) BOOL mwClosing;
 @property (nonatomic, copy) NSString *mwReopenBundleID;
@@ -2948,43 +2951,54 @@ static NSString *const kMWPerAppWindowOptionsKey = @"perAppWindowOptions";
 }
 
 - (UIMenu *)mw_buildScalingMenu {
-    __weak typeof(self) weakSelf = self;
-    BOOL scalingMode = [self isScalingMode];
-    UIAction *toggle = [UIAction actionWithTitle:(scalingMode ? @"Switch to Reflow" : @"Switch to Scaling")
-                                           image:nil
-                                      identifier:nil
-                                         handler:^(__unused UIAction *action) {
-        mw_play_haptic(UIImpactFeedbackStyleMedium);
-        MWWindowView *strong = weakSelf;
-        if (!strong) return;
-        BOOL makeScaling = ![strong isScalingMode];
-        dispatch_async(dispatch_get_main_queue(), ^{ [strong setScalingMode:makeScaling]; });
-    }];
-
-    NSMutableArray<UIMenuElement *> *factorActions = [NSMutableArray array];
     const NSUInteger factorCount = sizeof(kMWScalingFactors) / sizeof(kMWScalingFactors[0]);
-    for (NSUInteger i = 0; i < factorCount; i++) {
-        CGFloat value = kMWScalingFactors[i];
-        NSString *title = [NSString stringWithFormat:@"%ld%%", (long)llround(value * 100.0)];
-        UIAction *action = [UIAction actionWithTitle:title
-                                               image:nil
-                                          identifier:nil
-                                             handler:^(__unused UIAction *act) {
+    if (!self.mwScalingMenuHandler) {
+        __weak typeof(self) weakSelf = self;
+        // One copied handler block shared by every scaling action: the bridge exports the same
+        // local block once instead of occupying a fresh SpringBoard block slot for every action
+        // and every rebuild of the menu.
+        self.mwScalingMenuHandler = ^(UIAction *action) {
             mw_play_haptic(UIImpactFeedbackStyleMedium);
             MWWindowView *strong = weakSelf;
             if (!strong) return;
-            CGFloat chosen = kMWScalingFactors[i];
-            dispatch_async(dispatch_get_main_queue(), ^{ [strong mw_setScalingFactor:chosen]; });
-        }];
-        action.state = (fabs(self.mwScalingFactor - value) < 0.001) ? UIMenuElementStateOn : UIMenuElementStateOff;
-        [factorActions addObject:action];
+            NSString *identifier = action.identifier;
+            if ([identifier isEqualToString:@"milkyway.mode"]) {
+                BOOL makeScaling = ![strong isScalingMode];
+                dispatch_async(dispatch_get_main_queue(), ^{ [strong setScalingMode:makeScaling]; });
+            } else if ([identifier hasPrefix:@"milkyway.factor."]) {
+                NSInteger idx = [[identifier substringFromIndex:16] integerValue];
+                if (idx >= 0 && (NSUInteger)idx < factorCount) {
+                    CGFloat chosen = kMWScalingFactors[idx];
+                    dispatch_async(dispatch_get_main_queue(), ^{ [strong mw_setScalingFactor:chosen]; });
+                }
+            }
+        };
+        self.mwScalingModeAction = [UIAction actionWithTitle:@"Switch to Reflow"
+                                                       image:nil
+                                                  identifier:@"milkyway.mode"
+                                                     handler:self.mwScalingMenuHandler];
+        NSMutableArray<UIAction *> *factors = [NSMutableArray arrayWithCapacity:factorCount];
+        for (NSUInteger i = 0; i < factorCount; i++) {
+            CGFloat value = kMWScalingFactors[i];
+            NSString *title = [NSString stringWithFormat:@"%ld%%", (long)llround(value * 100.0)];
+            NSString *identifier = [NSString stringWithFormat:@"milkyway.factor.%lu", (unsigned long)i];
+            UIAction *action = [UIAction actionWithTitle:title image:nil identifier:identifier handler:self.mwScalingMenuHandler];
+            [factors addObject:action];
+        }
+        self.mwScalingFactorActions = factors;
+    }
+    BOOL scalingMode = [self isScalingMode];
+    self.mwScalingModeAction.title = scalingMode ? @"Switch to Reflow" : @"Switch to Scaling";
+    for (NSUInteger i = 0; i < self.mwScalingFactorActions.count; i++) {
+        CGFloat value = kMWScalingFactors[i];
+        self.mwScalingFactorActions[i].state = (fabs(self.mwScalingFactor - value) < 0.001) ? UIMenuElementStateOn : UIMenuElementStateOff;
     }
     UIMenu *factorMenu = [UIMenu menuWithTitle:@"Scaling factor"
                                          image:nil
                                     identifier:nil
                                        options:0
-                                     children:factorActions];
-    return [UIMenu menuWithTitle:@"" children:@[toggle, factorMenu]];
+                                     children:self.mwScalingFactorActions];
+    return [UIMenu menuWithTitle:@"" children:@[self.mwScalingModeAction, factorMenu]];
 }
 
 #pragma mark - Layout (matches original - uses scaling transform)
