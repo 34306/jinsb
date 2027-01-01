@@ -16,3 +16,4 @@ void rl_resident_stop(NSString *identifier);
 // An engine an earlier run of this app left in the target is taken over; tweaks that are not among `identifiers` are ended.
 void rl_resident_adopt(NSArray<NSString *> *identifiers);
 NSString *rl_resident_eval(NSString *code);   // a line of JavaScript in that engine (dev command "js @...")
+void rl_resident_reset(void);

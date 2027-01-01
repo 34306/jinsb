@@ -176,3 +176,6 @@ void rl_resident_adopt(NSArray<NSString *> *identifiers) {
         for (NSString *i in [gone componentsSeparatedByString:@", "]) set_state(i, nil); drain(); } });
 }
 NSString *rl_resident_eval(NSString *code) { __block NSString *r; on_queue(^{ if (!ready(YES)) { r = @"not possible here, see the log"; return; } r = call(@"evaluate", @[code]) ?: @"exception, see the log"; drain(); }); return r; }
+void rl_resident_reset(void) {
+    on_queue(^{ g_ctx = 0; g_failed = 0; NSMutableDictionary *d = tweaks(); @synchronized (d) { [d removeAllObjects]; } });
+}
