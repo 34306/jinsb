@@ -13,3 +13,5 @@ void script_set_active(NSString *identifier, BOOL active);
 BOOL script_is_running(NSString *identifier);
 // Runs a line of JavaScript in a scratch tweak named "console" (dev command "js") and returns the result as text.
 NSString *script_eval(NSString *code);
+// Stops all script tweaks and timers and releases their JSContexts (AppEngine slot reuse).
+void script_reset(void);
