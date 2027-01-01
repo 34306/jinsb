@@ -20,30 +20,45 @@ const adPlayback = [
   ["YTIPlayerResponse", "isMonetized", 0]
 ].map(([c, sel, value]) => always(c, sel, value));
 
+function rendererDescription(renderer) {
+  try { return String(renderer.description()); } catch (_) { return ""; }
+}
+
 function isPromotedRenderer(renderer) {
   if (!renderer) return false;
   try {
-    const options = renderer.compatibilityOptions();
-    if (options && options.hasAdLoggingData && options.hasAdLoggingData()) return true;
+    if (renderer.hasCompatibilityOptions() &&
+        renderer.compatibilityOptions().hasAdLoggingData()) return true;
   } catch (_) {}
-  try {
-    const description = String(renderer.description());
-    if (adLayouts.includes(description)) return true;
-    if (adLayouts.some(name => description.includes(name))) return true;
-  } catch (_) {}
-  return false;
+  const description = rendererDescription(renderer);
+  return adLayouts.includes(description);
 }
 
-// YTLite's key feed hook: YTIElementRenderer.elementData.
-// Returning nil for renderers carrying ad logging data prevents sponsored
-// cards from being decoded/rendered, including newer promoted card variants.
+// Suppress ad-related tracking signals before YouTube builds feed requests.
+hook("+YTDataUtils", "spamSignalsDictionary", (self, orig) =>
+  pref("hide_ads") ? null : orig());
+hook("+YTDataUtils", "spamSignalsDictionaryWithoutIDFA", (self, orig) =>
+  pref("hide_ads") ? null : orig());
+
+// These are the decorator classes/selectors used by the upstream ad blocker.
+// Keep the hook conditional so disabling Hide ads restores original behavior.
+hook("YTAdsInnerTubeContextDecorator", "decorateContext:", (self, orig, context) => {
+  if (pref("hide_ads")) return;
+  return orig(context);
+});
+hook("YTAccountScopedAdsInnerTubeContextDecorator", "decorateContext:", (self, orig, context) => {
+  if (pref("hide_ads")) return;
+  return orig(context);
+});
+
+// YTIElementRenderer handles promoted feed cards. The upstream implementation
+// checks both compatibility ad-logging data and exact renderer descriptions.
 hook("YTIElementRenderer", "elementData", (self, orig) => {
-  if (pref("hide_ads") && isPromotedRenderer(self)) return null;
+  if (!pref("hide_ads")) return orig();
+  if (isPromotedRenderer(self)) return null;
   return orig();
 });
 
-// YTLite also removes promoted-video section renderers before the home feed
-// is loaded. Check all three renderer variants used by YouTube.
 function isPromotedSection(section) {
   try {
     const itemSection = section.itemSectionRenderer();
