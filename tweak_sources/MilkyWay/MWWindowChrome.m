@@ -12,6 +12,25 @@ CGFloat mw_title_bar_height(void) {
     return h > 0 ? h : 28.0;
 }
 
+void mw_animate_spring(CGFloat response, CGFloat dampingFraction, void (^animations)(void), void (^completion)(BOOL finished)) {
+    if (response < 0.001) response = 0.001;
+    CGFloat omega = 2.0 * M_PI / response;
+    CGFloat stiffness = omega * omega;
+    CGFloat damping = 2.0 * dampingFraction * omega; // 4*pi*ratio/response
+    UISpringTimingParameters *params = [[UISpringTimingParameters alloc] initWithMass:1.0
+                                                                           stiffness:stiffness
+                                                                             damping:damping
+                                                                     initialVelocity:CGVectorMake(0.0, 0.0)];
+    UIViewPropertyAnimator *animator = [[UIViewPropertyAnimator alloc] initWithDuration:0.0 timingParameters:params];
+    if (animations) [animator addAnimations:animations];
+    if (completion) {
+        [animator addCompletion:^(UIViewAnimatingPosition finalPosition) {
+            completion(finalPosition == UIViewAnimatingPositionEnd);
+        }];
+    }
+    [animator startAnimation];
+}
+
 #pragma mark - Glass helpers
 
 static id mw_glass_effect(BOOL interactive) {
@@ -258,10 +277,8 @@ static const CGFloat kMWDotHeldHitRadius = 36.0;
 }
 
 - (void)mw_springAnimate:(void (^)(void))animations completion:(void (^)(BOOL finished))completion {
-    [UIView animateWithDuration:0.3 delay:0.0
-         usingSpringWithDamping:0.55 initialSpringVelocity:0.0
-                        options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
-                     animations:animations completion:completion];
+    // SwiftUI Animation.spring(response: 0.3, dampingFraction: 0.55)
+    mw_animate_spring(0.3, 0.55, animations, completion);
 }
 
 - (void)showBubbleAtIndex:(NSInteger)index {

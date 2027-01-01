@@ -14,6 +14,13 @@ static const CGFloat kMWResizeBorderMargin = 24.0;
 static const CGFloat kMWResizeCornerArm = 44.0;
 static const CGFloat kMWTitleBarHitExtension = 8.0;
 static const CGFloat kMWMinimumWindowWidth = 140.0;
+static const CGFloat kMWWindowDragScale = 1.05;
+static const CGFloat kMWWindowDragResponse = 0.4;
+static const CGFloat kMWWindowDragDamping = 0.55;
+static const CGFloat kMWResizeExpandResponse = 0.42;
+static const CGFloat kMWResizeExpandDamping = 0.62;
+static const CGFloat kMWResizeCollapseResponse = 0.32;
+static const CGFloat kMWResizeCollapseDamping = 0.70;
 enum {
     MWResizeEdgeLeft   = 1 << 0,
     MWResizeEdgeRight  = 1 << 1,
@@ -254,6 +261,12 @@ static UIEdgeInsets mw_portraitInsetsForOrientation(UIEdgeInsets insets, NSUInte
 @property (nonatomic, strong) MWTrafficLightsView *trafficLights;
 @property (nonatomic, strong) MWTrafficLightsView *resizeLights;
 @property (nonatomic) CGPoint mwDragRestingCenter;
+@property (nonatomic) CGPoint mwDragUnscaledCenter;
+@property (nonatomic) CGPoint mwDragTouchLocal;
+@property (nonatomic) CGAffineTransform mwDragBaseTransform;
+@property (nonatomic) BOOL mwDragActive;
+@property (nonatomic) CGSize mwShadowPathSize;
+@property (nonatomic) CGFloat mwShadowPathRadius;
 @property (nonatomic, strong) NSArray<UIView *> *resizeHandles;
 @property (nonatomic, strong) UIView *resizeClipView;
 @property (nonatomic, strong) UIView *resizeBorderView;
@@ -1974,6 +1987,10 @@ static void mw_start_diag_timer(void) {
     self.layer.cornerRadius = 0.0;
     self.layer.borderWidth = 0.0;
     self.layer.allowsGroupOpacity = NO;
+    self.layer.shadowColor = [UIColor blackColor].CGColor;
+    self.layer.shadowOpacity = 0.30f;
+    self.layer.shadowRadius = 16.0;
+    self.layer.shadowOffset = CGSizeMake(0.0, 16.0);
     // Do not clip the root: the traffic-light press bubble and resize borders grow beyond the window bounds.
     self.clipsToBounds = NO;
     self.isAspectLock = YES;
@@ -2066,10 +2083,22 @@ static void mw_start_diag_timer(void) {
 
     // Title drag/tap gestures live on the title area only - never on the traffic lights.
     UIPanGestureRecognizer *titlePan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(titleBarPanAction:)];
+    titlePan.delegate = self;
     [titleDragView addGestureRecognizer:titlePan];
 
     UITapGestureRecognizer *titleTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(titleBarTapAction:)];
+    titleTap.delegate = self;
     [titleDragView addGestureRecognizer:titleTap];
+
+    // Zero-duration press recognizer scales/lifts the window as soon as the title bar is touched, before dragging starts.
+    UILongPressGestureRecognizer *titlePress = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(titlePressAction:)];
+    titlePress.minimumPressDuration = 0.0;
+    titlePress.allowableMovement = CGFLOAT_MAX;
+    titlePress.cancelsTouchesInView = NO;
+    titlePress.delaysTouchesBegan = NO;
+    titlePress.delaysTouchesEnded = NO;
+    titlePress.delegate = self;
+    [titleDragView addGestureRecognizer:titlePress];
 
     UIPanGestureRecognizer *sizePan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(sizeChangePan:)];
     [sizeChanger addGestureRecognizer:sizePan];
@@ -2108,6 +2137,21 @@ static void mw_start_diag_timer(void) {
     return self;
 }
 
+- (void)mw_updateWindowShadowPath {
+    CGFloat r = (self.mwSnapped || self.resizeModeActive) ? 0.0 : 8.0;
+    CGSize size = self.bounds.size;
+    if (self.layer.shadowPath && CGSizeEqualToSize(size, self.mwShadowPathSize) && r == self.mwShadowPathRadius) return;
+    self.mwShadowPathSize = size;
+    self.mwShadowPathRadius = r;
+    self.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:self.bounds cornerRadius:r].CGPath;
+}
+
+- (void)mw_applyWindowShadowForDragging:(BOOL)dragging {
+    self.layer.shadowOpacity = self.mwSnapped ? 0.0f : (dragging ? 0.10f : 0.30f);
+    self.layer.shadowRadius = dragging ? 28.0 : 16.0;
+    self.layer.shadowOffset = CGSizeMake(0.0, dragging ? 24.0 : 16.0);
+}
+
 - (void)mw_updateWindowCornerRounding {
     // Resize mode squares the window itself and moves the rounded corners to the outer resize border.
     CGFloat r = (self.mwSnapped || self.resizeModeActive) ? 0.0 : 8.0;
@@ -2115,6 +2159,7 @@ static void mw_start_diag_timer(void) {
     self.borderView.layer.cornerRadius = r;
     self.titleBarBackground.layer.cornerRadius = r;
     self.mainView.layer.cornerRadius = r;
+    [self mw_updateWindowShadowPath];
 }
 
 - (void)mw_updateChromeColors {
@@ -2287,31 +2332,24 @@ static void mw_start_diag_timer(void) {
     [CATransaction commit];
 }
 
-- (void)mw_animateResizeClipRadiusFrom:(CGFloat)from to:(CGFloat)to spring:(BOOL)spring duration:(CFTimeInterval)duration {
+- (void)mw_animateResizeClipRadiusFrom:(CGFloat)from to:(CGFloat)to response:(CGFloat)response damping:(CGFloat)dampingFraction {
     CALayer *layer = self.resizeClipView.layer;
     if (!layer) return;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     layer.cornerRadius = to;
     [CATransaction commit];
-    if (spring) {
-        CASpringAnimation *a = [CASpringAnimation animationWithKeyPath:@"cornerRadius"];
-        a.fromValue = @(from);
-        a.toValue = @(to);
-        a.mass = 1.0;
-        a.stiffness = 200.0;
-        a.damping = 17.5;
-        a.initialVelocity = 0.0;
-        a.duration = a.settlingDuration;
-        [layer addAnimation:a forKey:@"mwResizeClipRadius"];
-    } else {
-        CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"cornerRadius"];
-        a.fromValue = @(from);
-        a.toValue = @(to);
-        a.duration = duration;
-        a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
-        [layer addAnimation:a forKey:@"mwResizeClipRadius"];
-    }
+    CGFloat omega = 2.0 * M_PI / MAX(response, 0.001);
+    CGFloat stiffness = omega * omega;
+    CASpringAnimation *a = [CASpringAnimation animationWithKeyPath:@"cornerRadius"];
+    a.fromValue = @(from);
+    a.toValue = @(to);
+    a.mass = 1.0;
+    a.stiffness = stiffness;
+    a.damping = 2.0 * dampingFraction * omega;
+    a.initialVelocity = 0.0;
+    a.duration = a.settlingDuration;
+    [layer addAnimation:a forKey:@"mwResizeClipRadius"];
 }
 
 - (void)mw_setResizeModeActive:(BOOL)active animated:(BOOL)animated {
@@ -2336,33 +2374,29 @@ static void mw_start_diag_timer(void) {
             self.resizeClipView.layer.cornerRadius = 0.0;
             self.resizeClipView.frame = self.bounds;
             self.resizeBorderView.frame = CGRectMake(0.0, 0.0, W, H);
-            [self mw_animateResizeClipRadiusFrom:0.0 to:MIN(10.0, off) spring:YES duration:0.42];
-            [UIView animateWithDuration:0.42 delay:0.0 usingSpringWithDamping:0.62 initialSpringVelocity:0.0
-                                options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
-                             animations:^{
+            [self mw_animateResizeClipRadiusFrom:0.0 to:MIN(10.0, off) response:kMWResizeExpandResponse damping:kMWResizeExpandDamping];
+            mw_animate_spring(kMWResizeExpandResponse, kMWResizeExpandDamping, ^{
                 self.resizeClipView.frame = CGRectMake(-off, -off, W + kMWResizeBorderMargin, H + kMWResizeBorderMargin);
                 self.resizeBorderView.frame = CGRectMake(off, off, W, H);
-            } completion:nil];
+            }, nil);
         }
     } else {
         [self mw_updateWindowCornerRounding];
         [self mw_layoutResizeHandles];
         if (animated) {
             __weak typeof(self) weakSelf = self;
-            [self mw_animateResizeClipRadiusFrom:MIN(10.0, off) to:0.0 spring:NO duration:0.32];
-            [UIView animateWithDuration:0.32 delay:0.0 usingSpringWithDamping:0.7 initialSpringVelocity:0.0
-                                options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
-                             animations:^{
+            [self mw_animateResizeClipRadiusFrom:MIN(10.0, off) to:0.0 response:kMWResizeCollapseResponse damping:kMWResizeCollapseDamping];
+            mw_animate_spring(kMWResizeCollapseResponse, kMWResizeCollapseDamping, ^{
                 self.resizeClipView.frame = self.bounds;
                 self.resizeBorderView.frame = CGRectMake(0.0, 0.0, W, H);
-            } completion:^(BOOL finished) {
+            }, ^(BOOL finished) {
                 MWWindowView *strong = weakSelf;
                 if (!strong || strong.resizeModeActive) return;
                 strong.resizeClipView.hidden = YES;
                 strong.resizeHandleMargin = 0.0;
                 [strong mw_layoutResizeHandles];
                 for (UIView *h in strong.resizeHandles) h.hidden = YES;
-            }];
+            });
         } else {
             self.resizeClipView.hidden = YES;
             self.resizeHandleMargin = 0.0;
@@ -2968,32 +3002,90 @@ static void mw_start_diag_timer(void) {
 
 #pragma mark - Title Bar Drag (matches original exactly)
 
+- (void)titlePressAction:(UILongPressGestureRecognizer *)gesture {
+    if (!self.superview) return;
+    if (gesture.state == UIGestureRecognizerStateBegan) {
+        if (self.mwDragActive) return;
+        self.mwDragActive = YES;
+        self.mwDragRestingCenter = self.center;
+        self.mwDragUnscaledCenter = self.center;
+        self.mwDragTouchLocal = [gesture locationInView:self];
+        self.mwDragBaseTransform = self.transform;
+        CGPoint localCenter = CGPointMake(self.bounds.size.width / 2.0, self.bounds.size.height / 2.0);
+        CGPoint v = CGPointMake(self.mwDragTouchLocal.x - localCenter.x,
+                                self.mwDragTouchLocal.y - localCenter.y);
+        CGPoint target = CGPointMake(self.mwDragRestingCenter.x + (1.0 - kMWWindowDragScale) * v.x,
+                                     self.mwDragRestingCenter.y + (1.0 - kMWWindowDragScale) * v.y);
+        CGAffineTransform scaled = CGAffineTransformScale(self.mwDragBaseTransform, kMWWindowDragScale, kMWWindowDragScale);
+        mw_animate_spring(kMWWindowDragResponse, kMWWindowDragDamping, ^{
+            self.center = target;
+            self.transform = scaled;
+            [self mw_applyWindowShadowForDragging:YES];
+        }, nil);
+    } else if (gesture.state == UIGestureRecognizerStateEnded ||
+               gesture.state == UIGestureRecognizerStateCancelled ||
+               gesture.state == UIGestureRecognizerStateFailed) {
+        if (!self.mwDragActive) return;
+        self.mwDragActive = NO;
+        CGPoint finalCenter = self.mwDragUnscaledCenter;
+        self.mwDragRestingCenter = finalCenter;
+        CGAffineTransform baseTransform = self.mwDragBaseTransform;
+        mw_animate_spring(kMWWindowDragResponse, kMWWindowDragDamping, ^{
+            self.center = finalCenter;
+            self.transform = baseTransform;
+            [self mw_applyWindowShadowForDragging:NO];
+        }, nil);
+    }
+}
+
 - (void)titleBarPanAction:(UIPanGestureRecognizer *)gesture {
     UIView *parent = self.superview;
     if (!parent) return;
-    if (gesture.state == UIGestureRecognizerStateBegan) {
-        self.mwDragRestingCenter = self.center;
+    BOOL began = gesture.state == UIGestureRecognizerStateBegan;
+    BOOL scaleStartedHere = NO;
+    if (began) {
+        if (!self.mwDragActive) {
+            // Fallback if the press recognizer did not begin first.
+            self.mwDragActive = YES;
+            self.mwDragRestingCenter = self.center;
+            self.mwDragUnscaledCenter = self.center;
+            self.mwDragTouchLocal = [gesture locationInView:self];
+            self.mwDragBaseTransform = self.transform;
+            scaleStartedHere = YES;
+        }
         [parent bringSubviewToFront:self];
         mw_requestKeyboardFocusForScene(self.scene, self.bundleIdentifier);
     }
-    if (gesture.state == UIGestureRecognizerStateChanged) {
+    if (began || gesture.state == UIGestureRecognizerStateChanged) {
+        CGPoint localCenter = CGPointMake(self.bounds.size.width / 2.0, self.bounds.size.height / 2.0);
+        CGPoint v = CGPointMake(self.mwDragTouchLocal.x - localCenter.x,
+                                self.mwDragTouchLocal.y - localCenter.y);
         CGPoint translation = [gesture translationInView:parent];
-        CGPoint target = CGPointMake(self.mwDragRestingCenter.x + translation.x,
-                                     self.mwDragRestingCenter.y + translation.y);
+        self.mwDragUnscaledCenter = CGPointMake(self.mwDragRestingCenter.x + translation.x,
+                                                self.mwDragRestingCenter.y + translation.y);
+        // Keep the touched point under the finger even while scaling: centre gets the scale-origin compensation.
+        CGPoint target = CGPointMake(self.mwDragUnscaledCenter.x + (1.0 - kMWWindowDragScale) * v.x,
+                                     self.mwDragUnscaledCenter.y + (1.0 - kMWWindowDragScale) * v.y);
+        CGAffineTransform scaled = CGAffineTransformScale(self.mwDragBaseTransform, kMWWindowDragScale, kMWWindowDragScale);
         // Spring-follow the finger (SwiftUI spring(response: 0.4, dampingFraction: 0.55)).
-        [UIView animateWithDuration:0.4 delay:0.0
-             usingSpringWithDamping:0.55 initialSpringVelocity:0.0
-                            options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
-                         animations:^{
+        mw_animate_spring(kMWWindowDragResponse, kMWWindowDragDamping, ^{
             self.center = target;
-        } completion:nil];
+            self.transform = scaled;
+            if (scaleStartedHere) [self mw_applyWindowShadowForDragging:YES];
+        }, nil);
     } else if (gesture.state == UIGestureRecognizerStateEnded) {
         CGPoint translation = [gesture translationInView:parent];
-        self.mwDragRestingCenter = CGPointMake(self.mwDragRestingCenter.x + translation.x,
-                                               self.mwDragRestingCenter.y + translation.y);
-    } else if (gesture.state == UIGestureRecognizerStateCancelled ||
-               gesture.state == UIGestureRecognizerStateFailed) {
-        self.mwDragRestingCenter = self.center;
+        CGPoint finalCenter = CGPointMake(self.mwDragRestingCenter.x + translation.x,
+                                          self.mwDragRestingCenter.y + translation.y);
+        self.mwDragUnscaledCenter = finalCenter;
+        self.mwDragRestingCenter = finalCenter;
+        if (!self.mwDragActive) {
+            // Press already ended first; settle to the final pan translation too.
+            mw_animate_spring(kMWWindowDragResponse, kMWWindowDragDamping, ^{
+                self.center = finalCenter;
+                [self mw_applyWindowShadowForDragging:NO];
+            }, nil);
+        }
     }
 }
 
@@ -3090,6 +3182,14 @@ static void mw_start_diag_timer(void) {
         snapshot.frame = self.bounds;
         snapshot.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         snapshot.userInteractionEnabled = NO;
+        snapshot.layer.shadowColor = self.layer.shadowColor;
+        snapshot.layer.shadowOpacity = self.layer.shadowOpacity;
+        snapshot.layer.shadowRadius = self.layer.shadowRadius;
+        snapshot.layer.shadowOffset = self.layer.shadowOffset;
+        CGFloat shadowRadius = (self.mwSnapped || self.resizeModeActive) ? 0.0 : 8.0;
+        snapshot.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:snapshot.bounds cornerRadius:shadowRadius].CGPath;
+        self.layer.shadowOpacity = 0.0f;
+        self.layer.shadowPath = NULL;
         [self addSubview:snapshot];
         for (UIView *sub in self.subviews) {
             if (sub != snapshot) sub.hidden = YES;
@@ -3419,6 +3519,7 @@ static void mw_start_diag_timer(void) {
     self.titleBar.hidden = YES;
     [self.trafficLights resetPressedState];
     self.borderView.hidden = YES;
+    self.layer.shadowOpacity = 0.0f;
     self.frameBackgroundView.layer.cornerRadius = 0.0;
     if (!self.mwMainTopConstraint) {
         for (NSLayoutConstraint *c in self.constraints) {
@@ -3451,6 +3552,7 @@ static void mw_start_diag_timer(void) {
     self.borderView.hidden = NO;
     self.frameBackgroundView.layer.cornerRadius = 8.0;
     self.mainView.layer.cornerRadius = 8.0;
+    [self mw_applyWindowShadowForDragging:NO];
     [self.trafficLights resetPressedState];
     self.isOpen = self.mwSavedOpen;
     CGRect saved = self.mwSavedFrame;
