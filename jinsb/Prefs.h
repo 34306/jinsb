@@ -11,6 +11,7 @@ id   prefs_get(NSString *tweak, NSString *key);
 void prefs_set(NSString *tweak, NSString *key, id value);    // nil = back to the default
 void prefs_action(NSString *tweak, NSString *key);           // run a PrefAction row
 void prefs_reset(NSString *tweak);
+NSArray<NSDictionary *> *prefs_switches(void);              // for Shortcuts.swift: the switches of all tweaks that are on, @{ tweak, name, key, title }
 void prefs_keep_copy(void);                                 // once, before anything reads a setting
 
 // for the tweaks (declared again in RLTweak.h)
