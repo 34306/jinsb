@@ -565,7 +565,7 @@ static int gate_set(int k, uint64_t target) { uint64_t v = inj_sign(1, target & 
 //   * [window setHidden:YES] for the tweak's windows, handed to the main queue (UIKit aborts on any other thread).
 // This app pushes the timer's deadline 4 s ahead every second; back after a pause it closes the gate again.
 // rl_hooks_remove_all() runs the same list on purpose.
-static uint64_t g_dm_sig, g_dm_list, g_dm_master, g_dm_timer; static pthread_t g_dm_thread; static int g_dm_running; static pthread_mutex_t g_dmlock = PTHREAD_MUTEX_INITIALIZER;
+static uint64_t g_dm_sig, g_dm_list, g_dm_after, g_dm_master, g_dm_timer; static pthread_t g_dm_thread; static int g_dm_running; static pthread_mutex_t g_dmlock = PTHREAD_MUTEX_INITIALIZER;
 typedef struct { uint64_t target, arg; char sel[40]; } dm_msg; static dm_msg g_dm_msgs[512]; static int g_dm_nmsgs;
 typedef struct { int ent, busy; void *local; double last; uint64_t live; } blk_slot;
 static blk_slot g_bs[BLK_MAX]; static pthread_mutex_t g_blklock = PTHREAD_MUTEX_INITIALIZER;
@@ -610,10 +610,11 @@ static void *deadman_main(void *unused) {
     }
     return NULL;
 }
-static int dm_call(const char *fn, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6) {        // the list runs fn(a0, ...)
+static int list_call(uint64_t list, const char *fn, uint64_t a0, uint64_t a1, uint64_t a2, uint64_t a3, uint64_t a4, uint64_t a5, uint64_t a6) {        // the list runs fn(a0, ...)
     uint64_t a[8] = { a0, a1, a2, a3, a4, a5, a6, 0 }, inner = mkinv(a), b[8] = { inner, rl_sel("invokeUsingIMP:"), rl_fn(fn) }, w = inner ? mkinv(b) : 0; if (!w) return -1;      // `inner` stays retained: an invocation does not keep its arguments
-    rl_m(g_dm_list, "addObject:", 1, w); rl_release_later(w); return 0;
+    rl_m(list, "addObject:", 1, w); rl_release_later(w); return 0;
 }
+#define dm_call(...) list_call(g_dm_list, __VA_ARGS__)
 static int deadman_setup(void) {
     if (!g_inj_excname) return -1;
     if (gate_setup()) return -1;
@@ -645,6 +646,9 @@ static int deadman_setup(void) {
         uint64_t gone = rl_m_retained(rl_class("NSMutableArray"), "array", 0), ps = gone ? rl_c("dispatch_source_create", 4, pump_sym("_dispatch_source_type_proc"), (uint64_t)getpid(), 0x80000000ull /* DISPATCH_PROC_EXIT */, q) : 0;
         if (ps) { uint64_t list = g_dm_list; g_dm_list = gone; rl_m(gone, "addObject:", 1, master); int no = dm_call("mach_msg", T + DM_HELD, MACH_SEND_MSG, sizeof(xrep), 0, 0, 0, 0); g_dm_list = list;
             uint64_t ga[8] = { gone, rl_sel("makeObjectsPerformSelector:"), rl_sel("invoke") }, gm = no ? 0 : mkinv(ga);
+            // last of all what this app asked for in case it ends (rl_gone_message): a list of its own, so that it can be emptied again
+            uint64_t after = gm ? rl_m_retained(rl_class("NSMutableArray"), "array", 0) : 0, aa[8] = { after, rl_sel("makeObjectsPerformSelector:"), rl_sel("invoke") }, am = after ? mkinv(aa) : 0;
+            if (am) { rl_m(gone, "addObject:", 1, am); rl_release_later(am); g_dm_after = after; }
             if (gm) { rl_c("dispatch_set_context", 2, ps, gm); rl_c("dispatch_source_set_event_handler_f", 2, ps, g_pump_sign(inj_there((uint64_t)class_getMethodImplementation(NSInvocation.class, @selector(invoke)) & USTRIP))); rl_c("dispatch_resume", 1, ps); } }
         if (!ps) rl_log(@"[HOOK] SpringBoard cannot watch this app: if it ends inside a hook, SpringBoard stops");
         gate_returns();
@@ -660,6 +664,16 @@ void rl_deadman_message(uint64_t target, const char *sel, uint64_t arg) {
     uint64_t a[8] = { target, rl_sel(sel), arg }, inv = mkinv(a); if (!inv) return;
     dm_call("dispatch_async_f", pump_sym("_dispatch_main_q"), inv, g_pump_sign(inj_there((uint64_t)class_getMethodImplementation(NSInvocation.class, @selector(invoke)) & USTRIP)), 0, 0, 0, 0);
 }
+// A message SpringBoard sends itself, on its main thread, once this app has ended - only then, not when the app is merely
+// slow to answer. The pause before it: SpringBoard has to notice first that the process is gone. target and arguments
+// must stay alive in SpringBoard. 0 = planted.
+int rl_gone_message(uint32_t pause_us, uint64_t target, const char *sel, uint64_t arg0, uint64_t arg1) {
+    if (!target || deadman_setup() || !g_dm_after) return -1;
+    uint64_t a[8] = { target, rl_sel(sel), arg0, arg1 }, inv = mkinv(a); if (!inv) return -1;
+    if (list_call(g_dm_after, "usleep", pause_us, 0, 0, 0, 0, 0, 0)) return -1;
+    return list_call(g_dm_after, "dispatch_async_f", pump_sym("_dispatch_main_q"), inv, g_pump_sign(inj_there((uint64_t)class_getMethodImplementation(NSInvocation.class, @selector(invoke)) & USTRIP)), 0, 0, 0, 0);
+}
+void rl_gone_clear(void) { if (g_dm_after) rl_m(g_dm_after, "removeAllObjects", 0); }
 int rl_hooks_available(void) { return deadman_setup() == 0; }     // gate and dead-man switch are in place
 void rl_test_freeze(int on) { g_frozen = on; }
 void rl_test_dump(void) {       // self test: what the dead-man switch left behind
@@ -742,7 +756,7 @@ static int install(int i) {
     char an[200]; snprintf(an, sizeof an, "rl_orig_%d_%s", i, h->sel); h->alias = rl_c("sel_registerName", 1, rl_cstr(an)); h->orig = rl_c("method_getImplementation", 1, m);
     if (h->gk < 0) h->gk = gate_alloc(i);
     if (!h->orig || !h->alias || h->gk < 0 || gate_set(h->gk, h->orig)) { rl_log(@"[HOOK] %s: could not be prepared - hook skipped", h->sel); return -1; }
-    rl_c("class_addMethod", 4, h->rcls, h->alias, h->orig, rtypes);
+    rl_c("class_replaceMethod", 4, h->rcls, h->alias, h->orig, rtypes);      // (an earlier run may have left that name: it stands for what was there then)
     h->fimp = g_pump_sign(g_st[h->gk].x); if (!h->fimp) return -1;
     h->installed = 1; rl_c("class_replaceMethod", 4, h->rcls, h->rsel, h->fimp, rtypes); h->rmethod = rl_c("class_getInstanceMethod", 2, h->rcls, h->rsel);
     rl_log(@"[HOOK] %c[%s %s] hooked (types %s)", h->meta ? '+' : '-', h->cname, h->sel, h->types); return 0;
@@ -853,7 +867,7 @@ void rl_hooks_reset(void) {
     g_armed = 1; g_depth = 0; g_have = 0; g_reply_pending = 0; g_quiet_turns = 0; g_resent = 0;
     g_dm_gen = 0; g_lost = 0; g_pb_waiters = 0; g_frozen = 0;
     g_ret_gadget = 0; g_retzero = 0; g_lm_lastcls = 0; g_lm_lastmeta = 0;
-    g_dm_sig = 0; g_dm_list = 0; g_dm_master = 0; g_dm_timer = 0; g_dm_nmsgs = 0;
+    g_dm_sig = 0; g_dm_list = 0; g_dm_after = 0; g_dm_master = 0; g_dm_timer = 0; g_dm_nmsgs = 0;
     memset(g_retk, 0, sizeof g_retk); memset(g_rettgt, 0, sizeof g_rettgt); memset(g_ent_ns, 0, sizeof g_ent_ns);
 #ifdef RL_APP_ENGINE
     g_main_lo = 0; g_main_hi = 0; g_flt_send = 0; g_flt_sel = 0; memset(g_flt, 0, sizeof g_flt);
