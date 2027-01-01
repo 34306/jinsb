@@ -28,6 +28,7 @@ static NSDictionary *row(NSString *key, NSString *title, PrefKind kind, id def, 
 #define SL(k, t, d, lo, hi, st)     row(k, t, PrefSlider, @(d), @{ @"min": @(lo), @"max": @(hi), @"step": @(st) })
 #define TX(k, t, d)                 row(k, t, PrefText, d, nil)
 #define CH(k, t, d, ...)            row(k, t, PrefChoice, d, @{ @"options": @[__VA_ARGS__] })
+#define AC(k, t)                    row(k, t, PrefAction, @NO, nil)
 #define NOTE(t)                     row(@"", t, PrefNote, @"", nil)
 
 static NSDictionary<NSString *, NSArray<NSDictionary *> *> *Schema(void) {
@@ -56,6 +57,12 @@ static NSDictionary<NSString *, NSArray<NSDictionary *> *> *Schema(void) {
             SL(@"reachAmount", @"Lowered by (% of the screen)", 40, 20, 60, 5),
             SL(@"reachTimeout", @"Return after (s)", 8, 3, 30, 1),
             NOTE(@"The dock moves; the clock, the status items and the Dynamic Island stay where they are.\nReachability is for the cover display and moves the screen as iOS 27.3 does (152 pt sideways at 84 % size). Tap twice on the left or right edge of the screen: the screen goes to that side. Tap the black part, or the edge twice again, to return. The edge takes the touches that begin on it, so keep it narrow."),
+        ],
+        @"MilkyWay": @[
+            CH(@"defaultMode", @"Default window mode", @"Scaling", @"Scaling", @"Reflow"),
+            CH(@"defaultScalingFactor", @"Default window scaling", @"100%", @"25%", @"50%", @"75%", @"100%", @"125%", @"150%", @"200%"),
+            AC(@"forgetWindows", @"Forget windows"),
+            NOTE(@"Scaling keeps the app's original aspect ratio and does not reflow it. Reflow resizes the app's layout to the window. Hold the purple button in a window to switch that window's mode or change its scaling factor (lower factors give the app more room). Each app remembers its mode and scaling factor; the defaults above apply to windows that have no saved choice yet. Forget windows deletes all remembered window options."),
         ],
         @"Atria": @[
             SW(@"hideLabels", @"Hide icon names on the home screen", YES),
@@ -143,6 +150,13 @@ void prefs_reset(NSString *tweak) {
     for (NSDictionary *r in prefs_schema(tweak)) if ([r[@"key"] length]) [NSUserDefaults.standardUserDefaults removeObjectForKey:store_key(tweak, r[@"key"])];
     notify(tweak);
 }
+void prefs_action(NSString *tweak, NSString *key) {
+    if (!tweak || !key) return;
+    if ([tweak isEqualToString:@"MilkyWay"] && [key isEqualToString:@"forgetWindows"]) {
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:store_key(tweak, @"perAppWindowOptions")];
+        notify(tweak);
+    }
+}
 
 // ---- what a tweak asks (RLTweak.h) ----
 id rl_pref(const char *tweak, const char *key) { return tweak && key ? prefs_get(@(tweak), @(key)) : nil; }
@@ -154,6 +168,9 @@ int rl_pref_choice(const char *tweak, const char *key) {
     if (!tweak || !key) return -1;
     NSArray *options = find(@(tweak), @(key))[@"options"]; NSString *v = rl_pref_string(tweak, key);
     NSUInteger i = v ? [options indexOfObject:v] : NSNotFound; return i == NSNotFound ? -1 : (int)i;
+}
+void rl_pref_set(const char *tweak, const char *key, id value) {
+    if (tweak && key) prefs_set(@(tweak), @(key), value);
 }
 
 // ---- a copy of the settings in a file of our own ----

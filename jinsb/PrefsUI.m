@@ -71,8 +71,19 @@ static NSString *number_text(double v, double step) { return step >= 1 ? [NSStri
         button.menu = [UIMenu menuWithChildren:items]; button.showsMenuAsPrimaryAction = YES; button.changesSelectionAsPrimaryAction = YES;
         [button sizeToFit]; CGRect f = button.frame; f.size.width = MIN(MAX(f.size.width, 60), 220); f.size.height = 36; button.frame = f;
         cell.accessoryView = button;
+    } else if (kind == PrefAction) {
+        cell.textLabel.textColor = UIColor.systemRedColor;
+        cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     }
     return cell;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
+    NSArray<NSDictionary *> *rows = [self settings];
+    if (ip.row >= (NSInteger)rows.count) return;
+    NSDictionary *r = rows[ip.row];
+    if ([r[@"kind"] integerValue] != PrefAction) return;
+    [tv deselectRowAtIndexPath:ip animated:YES];
+    prefs_action(_tweak, r[@"key"]);
 }
 - (BOOL)textFieldShouldReturn:(UITextField *)field { [field resignFirstResponder]; return YES; }
 @end

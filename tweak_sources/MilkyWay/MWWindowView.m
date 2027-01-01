@@ -9,7 +9,13 @@
 
 #define SCALE_MODE_PLIST @"/var/mobile/Library/Preferences/com.milkyway.reborn.scalemode.plist"
 
-// Resize mode (purple traffic light, only when "Resize app layout instead of scaling" is on).
+typedef NS_ENUM(NSInteger, MWContentMode) {
+    MWContentModeReflow = 0,
+    MWContentModeScaling = 1,
+};
+static const CGFloat kMWScalingFactors[] = { 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0 };
+
+// Resize mode (purple traffic light).
 static const CGFloat kMWResizeBorderMargin = 24.0;
 static const CGFloat kMWResizeCornerArm = 44.0;
 static const CGFloat kMWTitleBarHitExtension = 8.0;
@@ -259,7 +265,7 @@ static UIEdgeInsets mw_portraitInsetsForOrientation(UIEdgeInsets insets, NSUInte
 @property (nonatomic, strong) UIView *titleBarBackground;
 @property (nonatomic, strong) UIView *titleDragView;
 @property (nonatomic, strong) MWTrafficLightsView *trafficLights;
-@property (nonatomic, strong) MWTrafficLightsView *resizeLights;
+@property (nonatomic, strong) MWMenuDotView *resizeLights;
 @property (nonatomic) CGPoint mwDragRestingCenter;
 @property (nonatomic) CGPoint mwDragUnscaledCenter;
 @property (nonatomic) CGPoint mwDragTouchLocal;
@@ -286,6 +292,9 @@ static UIEdgeInsets mw_portraitInsetsForOrientation(UIEdgeInsets insets, NSUInte
 @property (nonatomic) NSInteger resizeActiveHandleMask;
 @property (nonatomic) BOOL mwResizePanActive;
 @property (nonatomic) CGRect resizeStartFrame;
+@property (nonatomic) NSInteger mwContentMode;
+@property (nonatomic) CGFloat mwScalingFactor;
+@property (nonatomic) CGSize mwOriginalSceneSize;
 @property (nonatomic) BOOL mwClosing;
 @property (nonatomic, copy) NSString *mwReopenBundleID;
 
@@ -2006,6 +2015,14 @@ static void mw_start_diag_timer(void) {
     [theme reload];
     CGFloat titleH = mw_title_bar_height();
 
+    self.mwScalingFactor = 1.0;
+    int defaultFactor = rl_pref_choice("MilkyWay", "defaultScalingFactor");
+    const NSUInteger factorCount = sizeof(kMWScalingFactors) / sizeof(kMWScalingFactors[0]);
+    if (defaultFactor >= 0 && (NSUInteger)defaultFactor < factorCount)
+        self.mwScalingFactor = kMWScalingFactors[defaultFactor];
+    int defaultMode = rl_pref_choice("MilkyWay", "defaultMode");
+    self.mwContentMode = (defaultMode == 1) ? MWContentModeReflow : MWContentModeScaling;
+
     self.frame = CGRectMake(0, 100, 100, 100);
     self.backgroundColor = nil;
     self.layer.cornerRadius = 0.0;
@@ -2092,11 +2109,13 @@ static void mw_start_diag_timer(void) {
     self.minButton = lights.buttons[1];
     self.maxButton = lights.buttons[2];
 
-    // The purple resize-mode dot lives on the right side of the title bar.
-    MWTrafficLightsView *resizeLights = [[MWTrafficLightsView alloc] initWithTarget:self
-                                                                              colors:@[[UIColor systemPurpleColor]]
-                                                                         actionNames:@[@"resizeModeAction:"]];
+    // The purple resize-mode dot lives on the right side of the title bar. It is a real glass-configured
+    // UIButton with a UIMenu so UIKit performs the native button -> menu morph on the system long press.
+    MWMenuDotView *resizeLights = [[MWMenuDotView alloc] initWithColor:[UIColor systemPurpleColor]
+                                                                 target:self
+                                                             actionName:@"resizeModeAction:"];
     self.resizeLights = resizeLights;
+    resizeLights.menu = [self mw_buildScalingMenu];
 
     // Size changer (top-right resize handle; keep its existing pan/double-tap/long-press behaviour)
     UIView *sizeChanger = [[UIButton alloc] initWithFrame:theme.stretchButtonFrame];
@@ -2573,6 +2592,7 @@ static void mw_start_diag_timer(void) {
     UIView *handle = gesture.view;
     NSInteger mask = handle.tag;
     if (gesture.state == UIGestureRecognizerStateBegan) {
+        [self mw_prepareChromeForWindowMotion];
         self.resizeStartFrame = self.frame;
         self.resizeActiveHandleMask = mask;
         self.mwResizePanActive = YES;
@@ -2656,10 +2676,14 @@ static void mw_start_diag_timer(void) {
     if (!self) return nil;
 
     self.bundleIdentifier = identifier;
+    [self mw_loadSavedWindowOptions];
     self.scene = scene;
     CGRect refFrame = [self contentViewFrame];
     if (refFrame.size.width < 1.0 || refFrame.size.height < 1.0)
+        refFrame = [MWPassthroughWindow screenBoundsForView:self];
+    if (refFrame.size.width < 1.0 || refFrame.size.height < 1.0)
         refFrame = CGRectMake(0, 0, 440, 956);
+    self.mwOriginalSceneSize = refFrame.size;
     UIView *nativeView = nil;
     id nativeVC = nil;
     @try {
@@ -2860,7 +2884,184 @@ static void mw_start_diag_timer(void) {
     } @catch (NSException *e) {}
 }
 
+#pragma mark - Content Mode / Scaling Menu
+
+- (BOOL)isScalingMode {
+    return self.mwContentMode == MWContentModeScaling;
+}
+
+static NSString *const kMWPerAppWindowOptionsKey = @"perAppWindowOptions";
+
+- (NSDictionary *)mw_savedWindowOptionsDictionary {
+    id all = rl_pref("MilkyWay", kMWPerAppWindowOptionsKey.UTF8String);
+    return [all isKindOfClass:[NSDictionary class]] ? (NSDictionary *)all : @{};
+}
+
+- (void)mw_loadSavedWindowOptions {
+    if (!self.bundleIdentifier.length) return;
+    NSDictionary *all = [self mw_savedWindowOptionsDictionary];
+    id entry = all[self.bundleIdentifier];
+    if (![entry isKindOfClass:[NSDictionary class]]) return;
+    id mode = entry[@"mode"];
+    if ([mode respondsToSelector:@selector(integerValue)])
+        self.mwContentMode = ([mode integerValue] == MWContentModeReflow) ? MWContentModeReflow : MWContentModeScaling;
+    id factor = entry[@"factor"];
+    if ([factor respondsToSelector:@selector(doubleValue)]) {
+        CGFloat f = [factor doubleValue];
+        if (f >= 0.25 && f <= 4.0) self.mwScalingFactor = f;
+    }
+    [self mw_refreshScalingMenu];
+}
+
+- (void)mw_saveWindowOptions {
+    if (!self.bundleIdentifier.length) return;
+    NSMutableDictionary *all = [[self mw_savedWindowOptionsDictionary] mutableCopy];
+    all[self.bundleIdentifier] = @{ @"mode": @(self.mwContentMode),
+                                     @"factor": @(self.mwScalingFactor) };
+    rl_pref_set("MilkyWay", kMWPerAppWindowOptionsKey.UTF8String, [all copy]);
+}
+
+- (void)mw_refreshScalingMenu {
+    self.resizeLights.menu = [self mw_buildScalingMenu];
+}
+
+- (void)setScalingMode:(BOOL)scaling {
+    NSInteger mode = scaling ? MWContentModeScaling : MWContentModeReflow;
+    if (mode == self.mwContentMode) return;
+    self.mwContentMode = mode;
+    [self mw_saveWindowOptions];
+    [self mw_refreshScalingMenu];
+    [self setNeedsLayout];
+    [self layoutIfNeeded];
+}
+
+- (void)mw_setScalingFactor:(CGFloat)factor {
+    if (!(factor > 0.05)) factor = 1.0;
+    if (factor < 0.25) factor = 0.25;
+    if (factor > 4.0) factor = 4.0;
+    if (fabs(factor - self.mwScalingFactor) < 0.0001) return;
+    self.mwScalingFactor = factor;
+    [self mw_saveWindowOptions];
+    [self mw_refreshScalingMenu];
+    [self setNeedsLayout];
+    [self layoutIfNeeded];
+}
+
+- (UIMenu *)mw_buildScalingMenu {
+    __weak typeof(self) weakSelf = self;
+    BOOL scalingMode = [self isScalingMode];
+    UIAction *toggle = [UIAction actionWithTitle:(scalingMode ? @"Switch to Reflow" : @"Switch to Scaling")
+                                           image:nil
+                                      identifier:nil
+                                         handler:^(__unused UIAction *action) {
+        mw_play_haptic(UIImpactFeedbackStyleMedium);
+        MWWindowView *strong = weakSelf;
+        if (!strong) return;
+        BOOL makeScaling = ![strong isScalingMode];
+        dispatch_async(dispatch_get_main_queue(), ^{ [strong setScalingMode:makeScaling]; });
+    }];
+
+    NSMutableArray<UIMenuElement *> *factorActions = [NSMutableArray array];
+    const NSUInteger factorCount = sizeof(kMWScalingFactors) / sizeof(kMWScalingFactors[0]);
+    for (NSUInteger i = 0; i < factorCount; i++) {
+        CGFloat value = kMWScalingFactors[i];
+        NSString *title = [NSString stringWithFormat:@"%ld%%", (long)llround(value * 100.0)];
+        UIAction *action = [UIAction actionWithTitle:title
+                                               image:nil
+                                          identifier:nil
+                                             handler:^(__unused UIAction *act) {
+            mw_play_haptic(UIImpactFeedbackStyleMedium);
+            MWWindowView *strong = weakSelf;
+            if (!strong) return;
+            CGFloat chosen = kMWScalingFactors[i];
+            dispatch_async(dispatch_get_main_queue(), ^{ [strong mw_setScalingFactor:chosen]; });
+        }];
+        action.state = (fabs(self.mwScalingFactor - value) < 0.001) ? UIMenuElementStateOn : UIMenuElementStateOff;
+        [factorActions addObject:action];
+    }
+    UIMenu *factorMenu = [UIMenu menuWithTitle:@"Scaling factor"
+                                         image:nil
+                                    identifier:nil
+                                       options:0
+                                     children:factorActions];
+    return [UIMenu menuWithTitle:@"" children:@[toggle, factorMenu]];
+}
+
 #pragma mark - Layout (matches original - uses scaling transform)
+
+- (void)mw_layoutHostedContentInMainFrame:(CGRect)mainFrame {
+    if (!self.contentView) return;
+    NSUInteger orientation = [self contentViewOrientation];
+    self.laidOutOrientation = orientation;
+    CGFloat factor = self.mwScalingFactor;
+    if (!(factor > 0.05)) factor = 1.0;
+    if (factor < 0.25) factor = 0.25;
+    BOOL scalingMode = [self isScalingMode];
+    CGSize original = self.mwOriginalSceneSize;
+    if (original.width < 1.0 || original.height < 1.0) {
+        CGRect ref = [self contentViewFrame];
+        original = (ref.size.width >= 1.0 && ref.size.height >= 1.0) ? ref.size : CGSizeMake(402.0, 874.0);
+    }
+
+    if ([self contentIsCounterRotated]) {
+        // The buffer holds the reference size and is turned so the app draws upright in this window:
+        // portrait 0, upside down 180, landscape right (3) -90, landscape left (4) +90 degrees.
+        BOOL landscape = orientation >= 3;
+        CGFloat angle = orientation == 4 ? M_PI_2 : orientation == 3 ? -M_PI_2 : orientation == 2 ? M_PI : 0.0;
+        CGSize logical = CGSizeZero;
+        CGFloat scale = 1.0;
+        if (scalingMode) {
+            logical = CGSizeMake(original.width / factor, original.height / factor);
+            [self updateContentViewFrame:CGRectMake(0, 0, logical.width, logical.height)];
+            CGFloat displayW = landscape ? logical.height : logical.width;
+            CGFloat displayH = landscape ? logical.width : logical.height;
+            if (displayW < 1.0 || displayH < 1.0) return;
+            scale = MIN(mainFrame.size.width / displayW, mainFrame.size.height / displayH);
+        } else {
+            CGSize ref = landscape ? CGSizeMake(mainFrame.size.height, mainFrame.size.width) : mainFrame.size;
+            logical = CGSizeMake(ref.width / factor, ref.height / factor);
+            [self updateContentViewFrame:CGRectMake(0, 0, logical.width, logical.height)];
+            scale = factor;
+        }
+        logical.width = MAX(logical.width, 1.0);
+        logical.height = MAX(logical.height, 1.0);
+        self.contentView.transform = CGAffineTransformIdentity;
+        self.contentView.bounds = CGRectMake(0, 0, logical.width, logical.height);
+        self.contentView.center = CGPointMake(mainFrame.size.width / 2.0, mainFrame.size.height / 2.0);
+        self.contentView.transform = CGAffineTransformRotate(CGAffineTransformMakeScale(scale, scale), angle);
+        if (!self.mwNativeSceneView)
+            for (UIView *host in self.contentView.subviews) host.frame = self.contentView.bounds;
+        return;
+    }
+
+    // A scene that already follows the display orientation: the scene settings frame stays in the display's
+    // native (portrait) space; interfaceOrientation rotates the scene itself. The host content view is the
+    // window's content rect in the current interface orientation.
+    CGSize logicalDisplay = CGSizeZero;
+    CGFloat scale = 1.0;
+    if (scalingMode) {
+        CGSize logicalNative = CGSizeMake(original.width / factor, original.height / factor);
+        [self updateContentViewFrame:CGRectMake(0, 0, logicalNative.width, logicalNative.height)];
+        logicalDisplay = (orientation >= 3) ? CGSizeMake(logicalNative.height, logicalNative.width) : logicalNative;
+        if (logicalDisplay.width < 1.0 || logicalDisplay.height < 1.0) return;
+        scale = MIN(mainFrame.size.width / logicalDisplay.width, mainFrame.size.height / logicalDisplay.height);
+    } else {
+        CGSize sceneRef = mainFrame.size;
+        if (orientation >= 3) sceneRef = CGSizeMake(mainFrame.size.height, mainFrame.size.width);
+        CGSize logicalNative = CGSizeMake(sceneRef.width / factor, sceneRef.height / factor);
+        [self updateContentViewFrame:CGRectMake(0, 0, logicalNative.width, logicalNative.height)];
+        logicalDisplay = CGSizeMake(mainFrame.size.width / factor, mainFrame.size.height / factor);
+        scale = factor;
+    }
+    logicalDisplay.width = MAX(logicalDisplay.width, 1.0);
+    logicalDisplay.height = MAX(logicalDisplay.height, 1.0);
+    self.contentView.transform = CGAffineTransformIdentity;
+    self.contentView.bounds = CGRectMake(0, 0, logicalDisplay.width, logicalDisplay.height);
+    self.contentView.center = CGPointMake(mainFrame.size.width / 2.0, mainFrame.size.height / 2.0);
+    self.contentView.transform = CGAffineTransformMakeScale(scale, scale);
+    if (!self.mwNativeSceneView)
+        for (UIView *host in self.contentView.subviews) host.frame = self.contentView.bounds;
+}
 
 - (void)layoutSubviews {
     [super layoutSubviews];
@@ -2885,38 +3086,8 @@ static void mw_start_diag_timer(void) {
             self.mwSnapSafeAreaBottom = 0.0;
         }
     }
-    NSUInteger orientation = [self contentViewOrientation];
-    // The hosted scene is always resized to the window's own size (text stays crisp and reflows).
     CGRect mainFrame = self.mainView.frame;
-    self.laidOutOrientation = orientation;
-
-    if ([self contentIsCounterRotated]) {
-        // the buffer has the reference size and is turned so that what the app draws for `orientation` stands
-        // upright in this window: portrait 0, upside down 180, landscape right (3) -90, landscape left (4) +90 degrees
-        BOOL landscape = orientation >= 3;
-        CGFloat angle = orientation == 4 ? M_PI_2 : orientation == 3 ? -M_PI_2 : orientation == 2 ? M_PI : 0;
-        CGAffineTransform t = CGAffineTransformIdentity;
-        CGSize ref = landscape ? CGSizeMake(mainFrame.size.height, mainFrame.size.width) : mainFrame.size;
-        [self updateContentViewFrame:CGRectMake(0, 0, ref.width, ref.height)];
-        self.contentView.transform = CGAffineTransformIdentity;
-        self.contentView.bounds = CGRectMake(0, 0, ref.width, ref.height);
-        self.contentView.center = CGPointMake(mainFrame.size.width / 2, mainFrame.size.height / 2);
-        self.contentView.transform = CGAffineTransformRotate(t, angle);       // turned first, then scaled along the window's axes
-        if (!self.mwNativeSceneView)
-            for (UIView *host in self.contentView.subviews) host.frame = CGRectMake(0, 0, ref.width, ref.height);
-        return;
-    }
-
-    // A scene that already follows the display orientation: the scene settings frame stays in the display's
-    // native (portrait) space; interfaceOrientation rotates the scene itself.  The host content view is the
-    // window's content rect in the current interface orientation.
-    self.contentView.transform = CGAffineTransformIdentity;
-    CGSize sceneRef = mainFrame.size;
-    if (orientation >= 3) sceneRef = CGSizeMake(mainFrame.size.height, mainFrame.size.width);
-    [self updateContentViewFrame:CGRectMake(0, 0, sceneRef.width, sceneRef.height)];
-    self.contentView.frame = CGRectMake(0, 0, mainFrame.size.width, mainFrame.size.height);
-    if (!self.mwNativeSceneView)
-        for (UIView *host in self.contentView.subviews) host.frame = CGRectMake(0, 0, mainFrame.size.width, mainFrame.size.height);
+    [self mw_layoutHostedContentInMainFrame:mainFrame];
 }
 
 // Called once a second where the host window turns with the display: the display has another orientation now (the
@@ -3148,10 +3319,15 @@ static void mw_start_diag_timer(void) {
 
 #pragma mark - Title Bar Drag (matches original exactly)
 
+- (void)mw_prepareChromeForWindowMotion {
+    @try { [self.resizeLights mw_prepareForWindowMove]; } @catch (id e) {}
+}
+
 - (void)titlePressAction:(UILongPressGestureRecognizer *)gesture {
     if (!self.superview) return;
     if (gesture.state == UIGestureRecognizerStateBegan) {
         if (self.mwDragActive) return;
+        [self mw_prepareChromeForWindowMotion];
         self.mwDragActive = YES;
         [self mw_stopDragSpring];
         self.mwDragRestingCenter = self.center;
@@ -3189,6 +3365,7 @@ static void mw_start_diag_timer(void) {
     if (began) {
         if (!self.mwDragActive) {
             // Fallback if the press recognizer did not begin first.
+            [self mw_prepareChromeForWindowMotion];
             self.mwDragActive = YES;
             self.mwDragRestingCenter = self.center;
             self.mwDragUnscaledCenter = self.center;
@@ -3406,6 +3583,9 @@ static void mw_start_diag_timer(void) {
     if (sceneID) [[MWBackgrounderManager sharedInstance] setForegroundSceneID:sceneID enabled:NO];
     [MWSceneHelper unregisterForegroundScene:self.scene bundleID:self.bundleIdentifier];
     [MWSceneHelper stopKeepAliveForBundleID:self.bundleIdentifier];
+    if (self.mwOriginalSceneSize.width > 0.0 && self.mwOriginalSceneSize.height > 0.0) {
+        [self updateContentViewFrame:CGRectMake(0, 0, self.mwOriginalSceneSize.width, self.mwOriginalSceneSize.height)];
+    }
     if (sceneID) [MWSceneHelper sleepScene:self.bundleIdentifier];
     [MWPassthroughWindow removeWindowedId:self.bundleIdentifier];
     mw_hide_remote_keyboard_host();
@@ -3614,12 +3794,18 @@ static void mw_start_diag_timer(void) {
         if (self.trafficLights) {
             CGRect lf = self.trafficLights.frame;
             CGPoint lp = CGPointMake(tp.x - lf.origin.x, tp.y - lf.origin.y);
-            if ([self.trafficLights pointInside:lp withEvent:event]) return self.trafficLights;
+            if ([self.trafficLights pointInside:lp withEvent:event]) {
+                UIView *sub = [self.trafficLights hitTest:lp withEvent:event];
+                return sub ?: self.trafficLights;
+            }
         }
         if (self.resizeLights) {
             CGRect rf = self.resizeLights.frame;
             CGPoint rp = CGPointMake(tp.x - rf.origin.x, tp.y - rf.origin.y);
-            if ([self.resizeLights pointInside:rp withEvent:event]) return self.resizeLights;
+            if ([self.resizeLights pointInside:rp withEvent:event]) {
+                UIView *sub = [self.resizeLights hitTest:rp withEvent:event];
+                return sub ?: self.resizeLights;
+            }
         }
         if (!self.resizeModeActive && self.titleDragView) {
             if (CGRectContainsPoint(self.titleDragView.frame, tp)) return self.titleDragView;

@@ -39,4 +39,9 @@
 - (void)mw_exitSnap;
 - (void)mw_closeForApplicationTermination;
 
+// Scaling (original full-screen aspect, no reflow) vs Reflow (resize the hosted scene to the window).
+- (BOOL)isScalingMode;
+- (void)setScalingMode:(BOOL)scaling;
+- (void)mw_setScalingFactor:(CGFloat)factor;
+
 @end

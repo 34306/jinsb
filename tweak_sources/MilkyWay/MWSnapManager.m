@@ -228,6 +228,8 @@ static NSArray *mw_snap_views_named(NSString *name) {
     NSMutableArray<UIView *> *_homeTriggerViews;
     NSMutableArray<UIGestureRecognizer *> *_triggerRecognizers;
     dispatch_source_t _scanTimer;
+    UIWindow *_reflowAlertWindow;
+    UIAlertController *_reflowAlertController;
 }
 
 + (instancetype)shared {
@@ -494,10 +496,118 @@ static BOOL MWContainsIdentical(NSArray *array, id object) {
     else [self enterSnap];
 }
 
+static NSString *mw_snap_quoted_window_list(NSArray<NSString *> *titles) {
+    NSMutableArray<NSString *> *quoted = [NSMutableArray arrayWithCapacity:titles.count];
+    for (NSString *title in titles) [quoted addObject:[NSString stringWithFormat:@"\u2018%@\u2019", title]];
+    if (quoted.count == 1) return quoted[0];
+    if (quoted.count == 2) return [quoted componentsJoinedByString:@" and "];
+    NSString *last = quoted.lastObject;
+    [quoted removeLastObject];
+    return [NSString stringWithFormat:@"%@, and %@", [quoted componentsJoinedByString:@", "], last];
+}
+
+- (void)mw_tearDownReflowAlert {
+    UIWindow *window = _reflowAlertWindow;
+    _reflowAlertController = nil;
+    _reflowAlertWindow = nil;
+    window.hidden = YES;
+}
+
+- (void)mw_showNonReflowAlertForTitles:(NSArray<NSString *> *)titles {
+    if (!titles.count) return;
+    if (_reflowAlertController) return;
+    NSString *message = [NSString stringWithFormat:
+        @"You can\u2019t enter tiling mode with a non-reflow window open. Close %@ and try again.",
+        mw_snap_quoted_window_list(titles)];
+
+    UIWindow *window = nil;
+    @try {
+        UIWindowScene *scene = nil;
+        MWPassthroughWindow *host = [MWPassthroughWindow sharedInstance];
+        if (host && host.windowScene) scene = host.windowScene;
+        if (scene) {
+            window = [[UIWindow alloc] initWithWindowScene:scene];
+        } else if (host) {
+            window = [[UIWindow alloc] initWithFrame:[MWPassthroughWindow screenBoundsForView:host]];
+        }
+        if (window) {
+            window.backgroundColor = [UIColor clearColor];
+            window.windowLevel = kMWHostWindowLevel + 5.0;
+            UIViewController *hostVC = [[UIViewController alloc] init];
+            hostVC.view.backgroundColor = [UIColor clearColor];
+            window.rootViewController = hostVC;
+            window.hidden = NO;
+            _reflowAlertWindow = window;
+
+            UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Error"
+                                                                           message:message
+                                                                    preferredStyle:UIAlertControllerStyleAlert];
+            __weak typeof(self) weakSelf = self;
+            UIAlertAction *ok = [UIAlertAction actionWithTitle:@"OK"
+                                                         style:UIAlertActionStyleDefault
+                                                       handler:^(__unused UIAlertAction *action) {
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)),
+                               dispatch_get_main_queue(), ^{ [weakSelf mw_tearDownReflowAlert]; });
+            }];
+            [alert addAction:ok];
+            _reflowAlertController = alert;
+            [hostVC presentViewController:alert animated:YES completion:nil];
+            return;
+        }
+    } @catch (id e) {
+        NSLog(@"[MilkyWay] snap alert presentation window exception: %@", e);
+    }
+
+    // Fallback: present from the Home Screen's own view controller when no separate window could be made.
+    @try {
+        id hostVC = nil;
+        Class iconCls = NSClassFromString(@"SBIconController");
+        if (iconCls && [iconCls respondsToSelector:@selector(sharedInstance)]) {
+            id iconCtrl = [(id)iconCls performSelector:@selector(sharedInstance)];
+            if ([iconCtrl isKindOfClass:[UIViewController class]]) {
+                hostVC = iconCtrl;
+            } else if (iconCtrl && [iconCtrl respondsToSelector:@selector(iconManager)]) {
+                id iconManager = [iconCtrl performSelector:@selector(iconManager)];
+                if (iconManager && [iconManager respondsToSelector:@selector(rootFolderController)])
+                    hostVC = [iconManager performSelector:@selector(rootFolderController)];
+            }
+        }
+        if (![hostVC isKindOfClass:[UIViewController class]]) return;
+        UIViewController *vc = (UIViewController *)hostVC;
+        while (vc.presentedViewController && !vc.presentedViewController.isBeingDismissed)
+            vc = vc.presentedViewController;
+        UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Error"
+                                                                       message:message
+                                                                preferredStyle:UIAlertControllerStyleAlert];
+        __weak typeof(self) weakSelf = self;
+        [alert addAction:[UIAlertAction actionWithTitle:@"OK"
+                                                  style:UIAlertActionStyleDefault
+                                                handler:^(__unused UIAlertAction *action) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)),
+                           dispatch_get_main_queue(), ^{ [weakSelf mw_tearDownReflowAlert]; });
+        }]];
+        _reflowAlertController = alert;
+        [vc presentViewController:alert animated:YES completion:nil];
+    } @catch (id e) {
+        NSLog(@"[MilkyWay] snap alert fallback exception: %@", e);
+    }
+}
+
 - (void)enterSnap {
     NSArray<MWWindowView *> *wins = [self currentWindows];
     if (!wins.count) {
         NSLog(@"[MilkyWay] snap: no windows");
+        return;
+    }
+    NSMutableArray<NSString *> *scalingTitles = [NSMutableArray array];
+    for (MWWindowView *w in wins) {
+        if (![w isScalingMode]) continue;
+        NSString *title = w.titleLabel.text.length ? w.titleLabel.text : w.bundleIdentifier;
+        if (title.length) [scalingTitles addObject:title];
+    }
+    if (scalingTitles.count) {
+        NSLog(@"[MilkyWay] snap: blocked by scaling window(s) %@", scalingTitles);
+        [self mw_showNonReflowAlertForTitles:scalingTitles];
         return;
     }
     UIView *container = [self container];
