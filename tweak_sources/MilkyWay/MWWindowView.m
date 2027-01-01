@@ -12,6 +12,7 @@
 // Resize mode (purple traffic light, only when "Resize app layout instead of scaling" is on).
 static const CGFloat kMWResizeBorderMargin = 24.0;
 static const CGFloat kMWResizeCornerArm = 44.0;
+static const CGFloat kMWTitleBarHitExtension = 8.0;
 static const CGFloat kMWMinimumWindowWidth = 140.0;
 enum {
     MWResizeEdgeLeft   = 1 << 0,
@@ -2155,8 +2156,9 @@ static void mw_start_diag_timer(void) {
     self.sizeChanger.frame = CGRectMake(W - 8.0 - handleW, (H - handleH) / 2.0, handleW, handleH);
     if (isOpen) titleEnd = purpleCenterX - 8.0 - 10.0;
     if (titleEnd < titleX) titleEnd = titleX;
-    self.titleDragView.frame = CGRectMake(titleX, 0.0, titleEnd - titleX, H);
-    self.titleLabel.frame = self.titleDragView.bounds;
+    self.titleDragView.frame = CGRectMake(titleX, -kMWTitleBarHitExtension,
+                                          titleEnd - titleX, H + kMWTitleBarHitExtension);
+    self.titleLabel.frame = CGRectMake(0.0, kMWTitleBarHitExtension, titleEnd - titleX, H);
 }
 
 - (void)mw_setupResizeHandles {
@@ -3273,6 +3275,9 @@ static void mw_start_diag_timer(void) {
 }
 
 - (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
+    // Ancestors only descend into a view whose pointInside: is YES, so the extended traffic-light/titlebar/
+    // resize hit regions must also be accepted here, not only in hitTest:.
+    if ([self mw_extraHitTestForPoint:point withEvent:event]) return YES;
     if (self.resizeModeActive) {
         CGRect expanded = CGRectInset(self.bounds, -kMWResizeBorderMargin, -kMWResizeBorderMargin);
         if (CGRectContainsPoint(expanded, point)) return YES;
@@ -3345,6 +3350,9 @@ static void mw_start_diag_timer(void) {
             CGRect rf = self.resizeLights.frame;
             CGPoint rp = CGPointMake(tp.x - rf.origin.x, tp.y - rf.origin.y);
             if ([self.resizeLights pointInside:rp withEvent:event]) return self.resizeLights;
+        }
+        if (!self.resizeModeActive && self.titleDragView) {
+            if (CGRectContainsPoint(self.titleDragView.frame, tp)) return self.titleDragView;
         }
     }
     return nil;
