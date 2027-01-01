@@ -1,7 +1,7 @@
 {
   "id": "com.iabdullahhb.youtubeadblock",
   "name": "iABH YouTube",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "author": "iabdullahhb; adapted from jinsb YouTube Lite and dayanch96/YTLite (GPL-3.0)",
   "section": "Apps",
   "app": "com.google.ios.youtube",
