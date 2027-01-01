@@ -47,7 +47,11 @@ static NSString *js(NSString *code) {         // the result as text; nil = an ex
 static NSString *call(NSString *function, NSArray<NSString *> *arguments) {      // __jinsb.function("...", "...")
     NSData *d = [NSJSONSerialization dataWithJSONObject:arguments options:0 error:nil]; return d ? js([NSString stringWithFormat:@"String(__jinsb.%@(...%@))", function, [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding]]) : nil;
 }
-static void drain(void) { NSString *l = js(@"__jinsb.log()"); if (l.length) for (NSString *line in [l componentsSeparatedByString:@"\n"]) rl_log(@"%@", line); }
+static void drain(void) {
+    NSString *l = js(@"__jinsb.log()"); if (l.length) for (NSString *line in [l componentsSeparatedByString:@"\n"]) rl_log(@"%@", line);
+    NSString *c = js(@"__jinsb.changes ? __jinsb.changes() : ''"); NSArray *all = c.length ? [NSJSONSerialization JSONObjectWithData:[c dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil] : nil;       // settings that tweaks have changed (setPref)
+    if ([all isKindOfClass:NSArray.class]) for (NSArray *x in all) { for (NSDictionary *r in prefs_schema(x[0])) if ([r[@"key"] isEqual:x[1]]) { prefs_set(x[0], x[1], x[2]); rl_log(@"[JS %@] set %@ to %@", x[0], x[1], x[2]); break; } }
+}
 static void drain_from_now_on(void) {         // what the tweaks log later on is fetched now and then
 #ifndef RL_APP_ENGINE                        // (not from an app: it may sleep, and the queue would stand still until it wakes)
     static dispatch_source_t t; if (t) return; t = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, rl_tweak_queue());
