@@ -224,8 +224,16 @@ static const CGFloat kMWDotHeldHitRadius = 36.0;
     return self;
 }
 
+- (CGRect)mw_hitRegion {
+    CGFloat titleH = self.superview ? self.superview.bounds.size.height : 30.0;
+    // Three-dot group: one generous rectangle. Single purple dot: its own rectangle. Both extend out of the
+    // window at the sides and top, and stop at the bottom of the title bar (never over app content).
+    CGFloat width = self.dotColors.count > 1 ? 104.0 : 56.0;
+    return CGRectMake(20.0, 40.0 - titleH / 2.0, width, titleH + 8.0);
+}
+
 - (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
-    return CGRectContainsPoint(CGRectMake(kMWDotsRowInsetX, kMWDotsRowY, [self mw_rowWidth], kMWDotsRowH), point);
+    return CGRectContainsPoint([self mw_hitRegion], point);
 }
 
 - (NSInteger)hitIndexAtPoint:(CGPoint)point {
@@ -233,17 +241,20 @@ static const CGFloat kMWDotHeldHitRadius = 36.0;
     CGFloat y = point.y - kMWDotsRowY;
     NSInteger count = (NSInteger)self.dotColors.count;
     NSInteger best = -1;
-    CGFloat bestDist2 = kMWDotHeldHitRadius * kMWDotHeldHitRadius;
+    CGFloat bestDist2 = CGFLOAT_MAX;
     for (NSInteger i = 0; i < count; i++) {
         CGFloat dx = x - ((CGFloat)i * kMWDotStride + kMWDotSize / 2.0);
         CGFloat dy = y - kMWDotSize / 2.0;
         CGFloat dist2 = dx * dx + dy * dy;
-        if (dist2 <= bestDist2) {
+        if (dist2 < bestDist2) {
             bestDist2 = dist2;
             best = i;
         }
     }
-    return best;
+    if (best < 0) return -1;
+    if (CGRectContainsPoint([self mw_hitRegion], point)) return best;
+    CGFloat r = kMWDotHeldHitRadius;
+    return (bestDist2 <= r * r) ? best : -1;
 }
 
 - (void)mw_springAnimate:(void (^)(void))animations completion:(void (^)(BOOL finished))completion {

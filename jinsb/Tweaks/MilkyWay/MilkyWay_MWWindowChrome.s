@@ -484,9 +484,9 @@ Lloh55:
 	mov	x2, x27
 	bl	_objc_msgSend
 Lloh56:
-	adrp	x0, l__unnamed_cfstring_.178@PAGE
+	adrp	x0, l__unnamed_cfstring_.180@PAGE
 Lloh57:
-	add	x0, x0, l__unnamed_cfstring_.178@PAGEOFF
+	add	x0, x0, l__unnamed_cfstring_.180@PAGEOFF
 	bl	_rl_NSClassFromString
 	adrp	x8, _OBJC_CLASSLIST_REFERENCES_$_.78@PAGE
 	cbz	x0, LBB8_8
@@ -495,9 +495,9 @@ Lloh57:
 	bl	_objc_alloc_init
 	mov	x20, x0
 Lloh58:
-	adrp	x0, l__unnamed_cfstring_.181@PAGE
+	adrp	x0, l__unnamed_cfstring_.183@PAGE
 Lloh59:
-	add	x0, x0, l__unnamed_cfstring_.181@PAGEOFF
+	add	x0, x0, l__unnamed_cfstring_.183@PAGEOFF
 	bl	_NSSelectorFromString
 	mov	x21, x0
 	mov	x0, x20
@@ -511,14 +511,14 @@ Lloh59:
 	bl	_objc_msgSend
 LBB8_5:
 Lloh60:
-	adrp	x8, _OBJC_CLASSLIST_REFERENCES_$_.182@PAGE
+	adrp	x8, _OBJC_CLASSLIST_REFERENCES_$_.184@PAGE
 Lloh61:
-	ldr	x0, [x8, _OBJC_CLASSLIST_REFERENCES_$_.182@PAGEOFF]
+	ldr	x0, [x8, _OBJC_CLASSLIST_REFERENCES_$_.184@PAGEOFF]
 	bl	_objc_alloc
 Lloh62:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.184@PAGE
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.186@PAGE
 Lloh63:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.184@PAGEOFF]
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.186@PAGEOFF]
 	mov	x2, x20
 	bl	_objc_msgSend
 	mov	x21, x0
@@ -1127,9 +1127,9 @@ _mw_glass_content:                      ; @mw_glass_content
 	bl	_objc_retain
 	mov	x19, x0
 Lloh132:
-	adrp	x8, _OBJC_CLASSLIST_REFERENCES_$_.182@PAGE
+	adrp	x8, _OBJC_CLASSLIST_REFERENCES_$_.184@PAGE
 Lloh133:
-	ldr	x0, [x8, _OBJC_CLASSLIST_REFERENCES_$_.182@PAGEOFF]
+	ldr	x0, [x8, _OBJC_CLASSLIST_REFERENCES_$_.184@PAGEOFF]
 	bl	_objc_opt_class
 	mov	x1, x0
 	mov	x0, x19
@@ -1137,9 +1137,9 @@ Lloh133:
 	tbz	w0, #0, LBB9_2
 ; %bb.1:
 Lloh134:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.186@PAGE
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.188@PAGE
 Lloh135:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.186@PAGEOFF]
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.188@PAGEOFF]
 	mov	x0, x19
 	bl	_objc_msgSend
 	mov	x29, x29
@@ -1190,15 +1190,15 @@ _mw_make_glass_view:                    ; @mw_make_glass_view
 	.cfi_offset w23, -56
 	.cfi_offset w24, -64
 Lloh136:
-	adrp	x0, l__unnamed_cfstring_.194@PAGE
+	adrp	x0, l__unnamed_cfstring_.196@PAGE
 Lloh137:
-	add	x0, x0, l__unnamed_cfstring_.194@PAGEOFF
+	add	x0, x0, l__unnamed_cfstring_.196@PAGEOFF
 	bl	_rl_NSClassFromString
 	mov	x19, x0
 Lloh138:
-	adrp	x0, l__unnamed_cfstring_.197@PAGE
+	adrp	x0, l__unnamed_cfstring_.199@PAGE
 Lloh139:
-	add	x0, x0, l__unnamed_cfstring_.197@PAGEOFF
+	add	x0, x0, l__unnamed_cfstring_.199@PAGEOFF
 	bl	_NSSelectorFromString
 	cbz	x19, LBB10_13
 ; %bb.1:
@@ -1218,9 +1218,9 @@ Lloh139:
 ; %bb.3:
 	mov	x19, x0
 Lloh140:
-	adrp	x0, l__unnamed_cfstring_.200@PAGE
+	adrp	x0, l__unnamed_cfstring_.202@PAGE
 Lloh141:
-	add	x0, x0, l__unnamed_cfstring_.200@PAGEOFF
+	add	x0, x0, l__unnamed_cfstring_.202@PAGEOFF
 	bl	_NSSelectorFromString
 	mov	x20, x0
 	mov	x0, x19
@@ -1234,14 +1234,14 @@ Lloh141:
 	bl	_objc_msgSend
 LBB10_5:
 Lloh142:
-	adrp	x8, _OBJC_CLASSLIST_REFERENCES_$_.182@PAGE
+	adrp	x8, _OBJC_CLASSLIST_REFERENCES_$_.184@PAGE
 Lloh143:
-	ldr	x0, [x8, _OBJC_CLASSLIST_REFERENCES_$_.182@PAGEOFF]
+	ldr	x0, [x8, _OBJC_CLASSLIST_REFERENCES_$_.184@PAGEOFF]
 	bl	_objc_alloc
 Lloh144:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.184@PAGE
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.186@PAGE
 Lloh145:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.184@PAGEOFF]
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.186@PAGEOFF]
 	mov	x2, x19
 	bl	_objc_msgSend
 	mov	x20, x0
@@ -1279,21 +1279,21 @@ Lloh153:
 	cbz	x0, LBB10_12
 ; %bb.6:
 Lloh154:
-	adrp	x0, l__unnamed_cfstring_.203@PAGE
+	adrp	x0, l__unnamed_cfstring_.205@PAGE
 Lloh155:
-	add	x0, x0, l__unnamed_cfstring_.203@PAGEOFF
+	add	x0, x0, l__unnamed_cfstring_.205@PAGEOFF
 	bl	_rl_NSClassFromString
 	mov	x21, x0
 Lloh156:
-	adrp	x0, l__unnamed_cfstring_.206@PAGE
+	adrp	x0, l__unnamed_cfstring_.208@PAGE
 Lloh157:
-	add	x0, x0, l__unnamed_cfstring_.206@PAGEOFF
+	add	x0, x0, l__unnamed_cfstring_.208@PAGEOFF
 	bl	_NSSelectorFromString
 	mov	x23, x0
 Lloh158:
-	adrp	x0, l__unnamed_cfstring_.209@PAGE
+	adrp	x0, l__unnamed_cfstring_.211@PAGE
 Lloh159:
-	add	x0, x0, l__unnamed_cfstring_.209@PAGEOFF
+	add	x0, x0, l__unnamed_cfstring_.211@PAGEOFF
 	bl	_NSSelectorFromString
 	cbz	x21, LBB10_12
 ; %bb.7:
@@ -1331,28 +1331,28 @@ LBB10_12:
 	b	LBB10_14
 LBB10_13:
 Lloh160:
-	adrp	x8, _OBJC_CLASSLIST_REFERENCES_$_.182@PAGE
+	adrp	x8, _OBJC_CLASSLIST_REFERENCES_$_.184@PAGE
 Lloh161:
-	ldr	x0, [x8, _OBJC_CLASSLIST_REFERENCES_$_.182@PAGEOFF]
+	ldr	x0, [x8, _OBJC_CLASSLIST_REFERENCES_$_.184@PAGEOFF]
 	bl	_objc_alloc
 	mov	x19, x0
 Lloh162:
-	adrp	x8, _OBJC_CLASSLIST_REFERENCES_$_.187@PAGE
+	adrp	x8, _OBJC_CLASSLIST_REFERENCES_$_.189@PAGE
 Lloh163:
-	ldr	x0, [x8, _OBJC_CLASSLIST_REFERENCES_$_.187@PAGEOFF]
+	ldr	x0, [x8, _OBJC_CLASSLIST_REFERENCES_$_.189@PAGEOFF]
 Lloh164:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.189@PAGE
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.191@PAGE
 Lloh165:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.189@PAGEOFF]
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.191@PAGEOFF]
 	mov	w2, #6                          ; =0x6
 	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x21, x0
 Lloh166:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.184@PAGE
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.186@PAGE
 Lloh167:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.184@PAGEOFF]
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.186@PAGEOFF]
 	mov	x0, x19
 	mov	x2, x21
 	bl	_objc_msgSend
@@ -1364,9 +1364,9 @@ Lloh168:
 Lloh169:
 	ldr	x0, [x8, _OBJC_CLASSLIST_REFERENCES_$_.19@PAGEOFF]
 Lloh170:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.191@PAGE
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.193@PAGE
 Lloh171:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.191@PAGEOFF]
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.193@PAGEOFF]
 Lloh172:
 	adrp	x8, lCPI10_0@PAGE
 Lloh173:
@@ -1439,6 +1439,99 @@ Ltmp8:
 	.loh AdrpLdr	Lloh160, Lloh161
 	.cfi_endproc
                                         ; -- End function
+	.p2align	2                               ; -- Begin function -[MWTrafficLightsView mw_hitRegion]
+"-[MWTrafficLightsView mw_hitRegion]":  ; @"\01-[MWTrafficLightsView mw_hitRegion]"
+	.cfi_startproc
+; %bb.0:
+	pacibsp
+	stp	d9, d8, [sp, #-64]!             ; 16-byte Folded Spill
+	stp	x22, x21, [sp, #16]             ; 16-byte Folded Spill
+	stp	x20, x19, [sp, #32]             ; 16-byte Folded Spill
+	stp	x29, x30, [sp, #48]             ; 16-byte Folded Spill
+	add	x29, sp, #48
+	.cfi_def_cfa w29, 16
+	.cfi_offset w30, -8
+	.cfi_offset w29, -16
+	.cfi_offset w19, -24
+	.cfi_offset w20, -32
+	.cfi_offset w21, -40
+	.cfi_offset w22, -48
+	.cfi_offset b8, -56
+	.cfi_offset b9, -64
+	mov	x19, x0
+Lloh180:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.97@PAGE
+Lloh181:
+	ldr	x21, [x8, _OBJC_SELECTOR_REFERENCES_.97@PAGEOFF]
+	mov	x1, x21
+	bl	_objc_msgSend
+	mov	x29, x29
+	bl	_objc_retainAutoreleasedReturnValue
+	mov	x20, x0
+	cbz	x0, LBB11_2
+; %bb.1:
+	mov	x0, x19
+	mov	x1, x21
+	bl	_objc_msgSend
+	mov	x29, x29
+	bl	_objc_retainAutoreleasedReturnValue
+	mov	x21, x0
+Lloh182:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.35@PAGE
+Lloh183:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.35@PAGEOFF]
+	bl	_objc_msgSend
+	mov.16b	v8, v3
+	mov	x0, x21
+	bl	_objc_release
+	b	LBB11_3
+LBB11_2:
+	fmov	d8, #30.00000000
+LBB11_3:
+	mov	x0, x20
+	bl	_objc_release
+Lloh184:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.14@PAGE
+Lloh185:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.14@PAGEOFF]
+	mov	x0, x19
+	bl	_objc_msgSend
+	mov	x29, x29
+	bl	_objc_retainAutoreleasedReturnValue
+	mov	x19, x0
+Lloh186:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.16@PAGE
+Lloh187:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.16@PAGEOFF]
+	bl	_objc_msgSend
+	cmp	x0, #1
+	mov	x8, #4633078116657397760        ; =0x404c000000000000
+	fmov	d0, x8
+	mov	x8, #4637018766331346944        ; =0x405a000000000000
+	fmov	d1, x8
+	fcsel	d9, d1, d0, hi
+	mov	x0, x19
+	bl	_objc_release
+	fmov	d0, #-0.50000000
+	fmul	d0, d8, d0
+	mov	x8, #4630826316843712512        ; =0x4044000000000000
+	fmov	d1, x8
+	fadd	d1, d0, d1
+	fmov	d0, #8.00000000
+	fadd	d3, d8, d0
+	fmov	d0, #20.00000000
+	mov.16b	v2, v9
+	ldp	x29, x30, [sp, #48]             ; 16-byte Folded Reload
+	ldp	x20, x19, [sp, #32]             ; 16-byte Folded Reload
+	ldp	x22, x21, [sp, #16]             ; 16-byte Folded Reload
+	ldp	d9, d8, [sp], #64               ; 16-byte Folded Reload
+	retab
+	.loh AdrpLdr	Lloh180, Lloh181
+	.loh AdrpLdr	Lloh182, Lloh183
+	.loh AdrpLdr	Lloh186, Lloh187
+	.loh AdrpLdr	Lloh184, Lloh185
+	.cfi_endproc
+                                        ; -- End function
 	.p2align	2                               ; -- Begin function -[MWTrafficLightsView pointInside:withEvent:]
 "-[MWTrafficLightsView pointInside:withEvent:]": ; @"\01-[MWTrafficLightsView pointInside:withEvent:]"
 	.cfi_startproc
@@ -1454,16 +1547,11 @@ Ltmp8:
 	.cfi_offset b9, -32
 	mov.16b	v8, v1
 	mov.16b	v9, v0
-Lloh180:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.97@PAGE
-Lloh181:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.97@PAGEOFF]
+Lloh188:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.99@PAGE
+Lloh189:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.99@PAGEOFF]
 	bl	_objc_msgSend
-	mov.16b	v2, v0
-	mov	x8, #4630826316843712512        ; =0x4044000000000000
-	fmov	d0, x8
-	fmov	d3, #16.00000000
-	mov.16b	v1, v0
 	mov.16b	v4, v9
 	mov.16b	v5, v8
 	ldp	x29, x30, [sp, #16]             ; 16-byte Folded Reload
@@ -1474,12 +1562,12 @@ Lloh181:
 	brk	#0xc471
 Ltmp9:
 	b	_CGRectContainsPoint
-	.loh AdrpLdr	Lloh180, Lloh181
+	.loh AdrpLdr	Lloh188, Lloh189
 	.cfi_endproc
                                         ; -- End function
 	.section	__TEXT,__literal8,8byte_literals
 	.p2align	3, 0x0                          ; -- Begin function -[MWTrafficLightsView hitIndexAtPoint:]
-lCPI12_0:
+lCPI13_0:
 	.quad	0x4094400000000000              ; double 1296
 	.section	__TEXT,__text,regular,pure_instructions
 	.p2align	2
@@ -1487,37 +1575,44 @@ lCPI12_0:
 	.cfi_startproc
 ; %bb.0:
 	pacibsp
-	stp	d9, d8, [sp, #-48]!             ; 16-byte Folded Spill
-	stp	x20, x19, [sp, #16]             ; 16-byte Folded Spill
-	stp	x29, x30, [sp, #32]             ; 16-byte Folded Spill
-	add	x29, sp, #32
+	stp	d11, d10, [sp, #-80]!           ; 16-byte Folded Spill
+	stp	d9, d8, [sp, #16]               ; 16-byte Folded Spill
+	stp	x22, x21, [sp, #32]             ; 16-byte Folded Spill
+	stp	x20, x19, [sp, #48]             ; 16-byte Folded Spill
+	stp	x29, x30, [sp, #64]             ; 16-byte Folded Spill
+	add	x29, sp, #64
 	.cfi_def_cfa w29, 16
 	.cfi_offset w30, -8
 	.cfi_offset w29, -16
 	.cfi_offset w19, -24
 	.cfi_offset w20, -32
-	.cfi_offset b8, -40
-	.cfi_offset b9, -48
+	.cfi_offset w21, -40
+	.cfi_offset w22, -48
+	.cfi_offset b8, -56
+	.cfi_offset b9, -64
+	.cfi_offset b10, -72
+	.cfi_offset b11, -80
 	mov.16b	v8, v1
 	mov.16b	v9, v0
-Lloh182:
+	mov	x19, x0
+Lloh190:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.14@PAGE
-Lloh183:
+Lloh191:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.14@PAGEOFF]
 	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
-	mov	x20, x0
-Lloh184:
+	mov	x21, x0
+Lloh192:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.16@PAGE
-Lloh185:
+Lloh193:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.16@PAGEOFF]
 	bl	_objc_msgSend
-	mov	x19, x0
-	mov	x0, x20
+	mov	x20, x0
+	mov	x0, x21
 	bl	_objc_release
-	cmp	x19, #1
-	b.lt	LBB12_3
+	cmp	x20, #1
+	b.lt	LBB13_5
 ; %bb.1:
 	mov	x8, #0                          ; =0x0
 	mov	x9, #-4592545720011063296       ; =0xc044000000000000
@@ -1528,42 +1623,63 @@ Lloh185:
 	fmov	d2, #-8.00000000
 	fadd	d1, d1, d2
 	fmul	d1, d1, d1
-Lloh186:
-	adrp	x9, lCPI12_0@PAGE
-Lloh187:
-	ldr	d2, [x9, lCPI12_0@PAGEOFF]
-	mov	x0, #-1                         ; =0xffffffffffffffff
-	fmov	d3, #8.00000000
-	fmov	d4, #24.00000000
-LBB12_2:                                ; =>This Inner Loop Header: Depth=1
-	ucvtf	d5, x8
-	fmadd	d5, d5, d4, d3
-	fsub	d5, d0, d5
-	fmadd	d5, d5, d5, d1
-	fcmp	d5, d2
-	fcsel	d2, d2, d5, hi
-	csel	x0, x0, x8, hi
+	mov	x9, #9218868437227405311        ; =0x7fefffffffffffff
+	fmov	d10, x9
+	mov	x21, #-1                        ; =0xffffffffffffffff
+	fmov	d2, #8.00000000
+	fmov	d3, #24.00000000
+LBB13_2:                                ; =>This Inner Loop Header: Depth=1
+	ucvtf	d4, x8
+	fmadd	d4, d4, d3, d2
+	fsub	d4, d0, d4
+	fmadd	d4, d4, d4, d1
+	fcmp	d4, d10
+	fcsel	d10, d4, d10, mi
+	csel	x21, x8, x21, mi
 	add	x8, x8, #1
-	cmp	x19, x8
-	b.ne	LBB12_2
-	b	LBB12_4
-LBB12_3:
+	cmp	x20, x8
+	b.ne	LBB13_2
+; %bb.3:
+	tbnz	x21, #63, LBB13_5
+; %bb.4:
+Lloh194:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.99@PAGE
+Lloh195:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.99@PAGEOFF]
+	mov	x0, x19
+	bl	_objc_msgSend
+	mov.16b	v4, v9
+	mov.16b	v5, v8
+	bl	_CGRectContainsPoint
+Lloh196:
+	adrp	x8, lCPI13_0@PAGE
+Lloh197:
+	ldr	d0, [x8, lCPI13_0@PAGEOFF]
+	fcmp	d10, d0
+	csinc	w8, w0, wzr, hi
+	cmp	w8, #0
+	csinv	x0, x21, xzr, ne
+	b	LBB13_6
+LBB13_5:
 	mov	x0, #-1                         ; =0xffffffffffffffff
-LBB12_4:
-	ldp	x29, x30, [sp, #32]             ; 16-byte Folded Reload
-	ldp	x20, x19, [sp, #16]             ; 16-byte Folded Reload
-	ldp	d9, d8, [sp], #48               ; 16-byte Folded Reload
+LBB13_6:
+	ldp	x29, x30, [sp, #64]             ; 16-byte Folded Reload
+	ldp	x20, x19, [sp, #48]             ; 16-byte Folded Reload
+	ldp	x22, x21, [sp, #32]             ; 16-byte Folded Reload
+	ldp	d9, d8, [sp, #16]               ; 16-byte Folded Reload
+	ldp	d11, d10, [sp], #80             ; 16-byte Folded Reload
 	retab
-	.loh AdrpLdr	Lloh184, Lloh185
-	.loh AdrpLdr	Lloh182, Lloh183
-	.loh AdrpLdr	Lloh186, Lloh187
+	.loh AdrpLdr	Lloh192, Lloh193
+	.loh AdrpLdr	Lloh190, Lloh191
+	.loh AdrpLdr	Lloh196, Lloh197
+	.loh AdrpLdr	Lloh194, Lloh195
 	.cfi_endproc
                                         ; -- End function
 	.section	__TEXT,__literal8,8byte_literals
 	.p2align	3, 0x0                          ; -- Begin function -[MWTrafficLightsView mw_springAnimate:completion:]
-lCPI13_0:
+lCPI14_0:
 	.quad	0x3fd3333333333333              ; double 0.29999999999999999
-lCPI13_1:
+lCPI14_1:
 	.quad	0x3fe199999999999a              ; double 0.55000000000000004
 	.section	__TEXT,__text,regular,pure_instructions
 	.p2align	2
@@ -1572,42 +1688,42 @@ lCPI13_1:
 ; %bb.0:
 	mov	x4, x3
 	mov	x3, x2
-Lloh188:
+Lloh198:
 	adrp	x8, _OBJC_CLASSLIST_REFERENCES_$_.78@PAGE
-Lloh189:
+Lloh199:
 	ldr	x0, [x8, _OBJC_CLASSLIST_REFERENCES_$_.78@PAGEOFF]
-Lloh190:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.99@PAGE
-Lloh191:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.99@PAGEOFF]
-Lloh192:
-	adrp	x8, lCPI13_0@PAGE
-Lloh193:
-	ldr	d0, [x8, lCPI13_0@PAGEOFF]
-Lloh194:
-	adrp	x8, lCPI13_1@PAGE
-Lloh195:
-	ldr	d2, [x8, lCPI13_1@PAGEOFF]
+Lloh200:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.101@PAGE
+Lloh201:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.101@PAGEOFF]
+Lloh202:
+	adrp	x8, lCPI14_0@PAGE
+Lloh203:
+	ldr	d0, [x8, lCPI14_0@PAGEOFF]
+Lloh204:
+	adrp	x8, lCPI14_1@PAGE
+Lloh205:
+	ldr	d2, [x8, lCPI14_1@PAGEOFF]
 	movi.2d	v1, #0000000000000000
 	movi.2d	v3, #0000000000000000
 	mov	w2, #6                          ; =0x6
 	b	_objc_msgSend
-	.loh AdrpLdr	Lloh194, Lloh195
-	.loh AdrpAdrp	Lloh192, Lloh194
-	.loh AdrpLdr	Lloh192, Lloh193
-	.loh AdrpAdrp	Lloh190, Lloh192
-	.loh AdrpLdr	Lloh190, Lloh191
-	.loh AdrpAdrp	Lloh188, Lloh190
-	.loh AdrpLdr	Lloh188, Lloh189
+	.loh AdrpLdr	Lloh204, Lloh205
+	.loh AdrpAdrp	Lloh202, Lloh204
+	.loh AdrpLdr	Lloh202, Lloh203
+	.loh AdrpAdrp	Lloh200, Lloh202
+	.loh AdrpLdr	Lloh200, Lloh201
+	.loh AdrpAdrp	Lloh198, Lloh200
+	.loh AdrpLdr	Lloh198, Lloh199
 	.cfi_endproc
                                         ; -- End function
 	.section	__TEXT,__literal8,8byte_literals
 	.p2align	3, 0x0                          ; -- Begin function -[MWTrafficLightsView showBubbleAtIndex:]
-lCPI14_0:
+lCPI15_0:
 	.quad	0x3f847ae147ae147b              ; double 0.01
-lCPI14_1:
+lCPI15_1:
 	.quad	0x3fc999999999999a              ; double 0.20000000000000001
-lCPI14_2:
+lCPI15_2:
 	.long	3254779904                      ; 0xc2000000
 	.long	0                               ; 0x0
 	.section	__TEXT,__text,regular,pure_instructions
@@ -1615,7 +1731,7 @@ lCPI14_2:
 "-[MWTrafficLightsView showBubbleAtIndex:]": ; @"\01-[MWTrafficLightsView showBubbleAtIndex:]"
 	.cfi_startproc
 ; %bb.0:
-	tbnz	x2, #63, LBB14_12
+	tbnz	x2, #63, LBB15_12
 ; %bb.1:
 	pacibsp
 	sub	sp, sp, #272
@@ -1638,29 +1754,29 @@ lCPI14_2:
 	.cfi_offset b9, -80
 	mov	x21, x2
 	mov	x19, x0
-Lloh196:
+Lloh206:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.14@PAGE
-Lloh197:
+Lloh207:
 	ldr	x20, [x8, _OBJC_SELECTOR_REFERENCES_.14@PAGEOFF]
 	mov	x1, x20
 	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x22, x0
-Lloh198:
+Lloh208:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.16@PAGE
-Lloh199:
+Lloh209:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.16@PAGEOFF]
 	bl	_objc_msgSend
 	mov	x23, x0
 	mov	x0, x22
 	bl	_objc_release
 	cmp	x21, x23
-	b.ge	LBB14_11
+	b.ge	LBB15_11
 ; %bb.2:
-Lloh200:
+Lloh210:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.48@PAGE
-Lloh201:
+Lloh211:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.48@PAGEOFF]
 	mov	x0, x19
 	mov	x2, x21
@@ -1672,9 +1788,9 @@ Lloh201:
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x22, x0
-Lloh202:
+Lloh212:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.53@PAGE
-Lloh203:
+Lloh213:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.53@PAGEOFF]
 	mov	x2, x21
 	bl	_objc_msgSend
@@ -1683,93 +1799,93 @@ Lloh203:
 	mov	x20, x0
 	mov	x0, x22
 	bl	_objc_release
-Lloh204:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.101@PAGE
-Lloh205:
-	ldr	x22, [x8, _OBJC_SELECTOR_REFERENCES_.101@PAGEOFF]
-	mov	x0, x19
-	mov	x1, x22
-	bl	_objc_msgSend
-	cmp	x0, x21
-	b.ne	LBB14_4
-; %bb.3:
-Lloh206:
+Lloh214:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.103@PAGE
-Lloh207:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.103@PAGEOFF]
-	mov	x0, x19
-	bl	_objc_msgSend
-	mov	x29, x29
-	bl	_objc_retainAutoreleasedReturnValue
-	mov	x23, x0
-Lloh208:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.105@PAGE
-Lloh209:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.105@PAGEOFF]
-	bl	_objc_msgSend
-	mov.16b	v9, v0
-	mov	x0, x23
-	bl	_objc_release
-Lloh210:
-	adrp	x8, lCPI14_0@PAGE
-Lloh211:
-	ldr	d0, [x8, lCPI14_0@PAGEOFF]
-	fcmp	d9, d0
-	b.gt	LBB14_10
-LBB14_4:
-	mov	x0, x19
-	mov	x1, x22
-	bl	_objc_msgSend
-	tbnz	x0, #63, LBB14_7
-; %bb.5:
-Lloh212:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.103@PAGE
-Lloh213:
+Lloh215:
 	ldr	x22, [x8, _OBJC_SELECTOR_REFERENCES_.103@PAGEOFF]
 	mov	x0, x19
 	mov	x1, x22
 	bl	_objc_msgSend
+	cmp	x0, x21
+	b.ne	LBB15_4
+; %bb.3:
+Lloh216:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.105@PAGE
+Lloh217:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.105@PAGEOFF]
+	mov	x0, x19
+	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x23, x0
-Lloh214:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.105@PAGE
-Lloh215:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.105@PAGEOFF]
-	bl	_objc_msgSend
-	mov.16b	v9, v0
-	mov	x0, x23
-	bl	_objc_release
-Lloh216:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.31@PAGE
-Lloh217:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.31@PAGEOFF]
-	mov	x0, x19
-	mov	x2, x21
-	bl	_objc_msgSend
 Lloh218:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.107@PAGE
 Lloh219:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.107@PAGEOFF]
+	bl	_objc_msgSend
+	mov.16b	v9, v0
+	mov	x0, x23
+	bl	_objc_release
+Lloh220:
+	adrp	x8, lCPI15_0@PAGE
+Lloh221:
+	ldr	d0, [x8, lCPI15_0@PAGEOFF]
+	fcmp	d9, d0
+	b.gt	LBB15_10
+LBB15_4:
+	mov	x0, x19
+	mov	x1, x22
+	bl	_objc_msgSend
+	tbnz	x0, #63, LBB15_7
+; %bb.5:
+Lloh222:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.105@PAGE
+Lloh223:
+	ldr	x22, [x8, _OBJC_SELECTOR_REFERENCES_.105@PAGEOFF]
+	mov	x0, x19
+	mov	x1, x22
+	bl	_objc_msgSend
+	mov	x29, x29
+	bl	_objc_retainAutoreleasedReturnValue
+	mov	x23, x0
+Lloh224:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.107@PAGE
+Lloh225:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.107@PAGEOFF]
+	bl	_objc_msgSend
+	mov.16b	v9, v0
+	mov	x0, x23
+	bl	_objc_release
+Lloh226:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.31@PAGE
+Lloh227:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.31@PAGEOFF]
+	mov	x0, x19
+	mov	x2, x21
+	bl	_objc_msgSend
+Lloh228:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.109@PAGE
+Lloh229:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.109@PAGEOFF]
 	mov	x0, x19
 	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x21, x0
-Lloh220:
+Lloh230:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.23@PAGE
-Lloh221:
+Lloh231:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.23@PAGEOFF]
 	mov	x2, x20
 	bl	_objc_msgSend
 	mov	x0, x21
 	bl	_objc_release
-Lloh222:
-	adrp	x8, lCPI14_0@PAGE
-Lloh223:
-	ldr	d0, [x8, lCPI14_0@PAGEOFF]
+Lloh232:
+	adrp	x8, lCPI15_0@PAGE
+Lloh233:
+	ldr	d0, [x8, lCPI15_0@PAGEOFF]
 	fcmp	d9, d0
-	b.ls	LBB14_8
+	b.ls	LBB15_8
 ; %bb.6:
 	mov	x8, sp
 	adrp	x16, __NSConcreteStackBlock@GOTPAGE
@@ -1778,69 +1894,69 @@ Lloh223:
 	movk	x17, #27361, lsl #48
 	pacda	x16, x17
 	str	x16, [sp]
-Lloh224:
-	adrp	x9, lCPI14_2@PAGE
-Lloh225:
-	ldr	d0, [x9, lCPI14_2@PAGEOFF]
+Lloh234:
+	adrp	x9, lCPI15_2@PAGE
+Lloh235:
+	ldr	d0, [x9, lCPI15_2@PAGEOFF]
 	str	d0, [sp, #8]
 	add	x8, x8, #16
-	adrp	x16, "___41-[MWTrafficLightsView showBubbleAtIndex:]_block_invoke.111"@PAGE
-	add	x16, x16, "___41-[MWTrafficLightsView showBubbleAtIndex:]_block_invoke.111"@PAGEOFF
+	adrp	x16, "___41-[MWTrafficLightsView showBubbleAtIndex:]_block_invoke.113"@PAGE
+	add	x16, x16, "___41-[MWTrafficLightsView showBubbleAtIndex:]_block_invoke.113"@PAGEOFF
 	pacia	x16, x8
-Lloh226:
+Lloh236:
 	adrp	x8, "___block_descriptor_56_e8_32s_e5_v8?0l"@PAGE
-Lloh227:
+Lloh237:
 	add	x8, x8, "___block_descriptor_56_e8_32s_e5_v8?0l"@PAGEOFF
 	stp	x16, x8, [sp, #16]
 	str	x19, [sp, #32]
 	str	d8, [sp, #40]
 	mov	x8, #4631952216750555136        ; =0x4048000000000000
 	str	x8, [sp, #48]
-Lloh228:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.110@PAGE
-Lloh229:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.110@PAGEOFF]
+Lloh238:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.112@PAGE
+Lloh239:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.112@PAGEOFF]
 	mov	x2, sp
-	b	LBB14_9
-LBB14_7:
-Lloh230:
+	b	LBB15_9
+LBB15_7:
+Lloh240:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.31@PAGE
-Lloh231:
+Lloh241:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.31@PAGEOFF]
 	mov	x0, x19
 	mov	x2, x21
 	bl	_objc_msgSend
-Lloh232:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.107@PAGE
-Lloh233:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.107@PAGEOFF]
+Lloh242:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.109@PAGE
+Lloh243:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.109@PAGEOFF]
 	mov	x0, x19
 	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x21, x0
-Lloh234:
+Lloh244:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.23@PAGE
-Lloh235:
+Lloh245:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.23@PAGEOFF]
 	mov	x2, x20
 	bl	_objc_msgSend
 	mov	x0, x21
 	bl	_objc_release
-Lloh236:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.103@PAGE
-Lloh237:
-	ldr	x22, [x8, _OBJC_SELECTOR_REFERENCES_.103@PAGEOFF]
-LBB14_8:
+Lloh246:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.105@PAGE
+Lloh247:
+	ldr	x22, [x8, _OBJC_SELECTOR_REFERENCES_.105@PAGEOFF]
+LBB15_8:
 	mov	x0, x19
 	mov	x1, x22
 	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x21, x0
-Lloh238:
+Lloh248:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.71@PAGE
-Lloh239:
+Lloh249:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.71@PAGEOFF]
 	mov	x8, #4631952216750555136        ; =0x4048000000000000
 	fmov	d1, x8
@@ -1848,10 +1964,10 @@ Lloh239:
 	bl	_objc_msgSend
 	mov	x0, x21
 	bl	_objc_release
-Lloh240:
-	adrp	x8, lCPI14_1@PAGE
-Lloh241:
-	ldr	d0, [x8, lCPI14_1@PAGEOFF]
+Lloh250:
+	adrp	x8, lCPI15_1@PAGE
+Lloh251:
+	ldr	d0, [x8, lCPI15_1@PAGEOFF]
 	sub	x8, x29, #112
 	mov.16b	v1, v0
 	bl	_CGAffineTransformMakeScale
@@ -1865,9 +1981,9 @@ Lloh241:
 	stp	q0, q1, [sp, #96]
 	ldur	q0, [x29, #-80]
 	str	q0, [sp, #128]
-Lloh242:
+Lloh252:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.73@PAGE
-Lloh243:
+Lloh253:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.73@PAGEOFF]
 	add	x2, sp, #96
 	bl	_objc_msgSend
@@ -1879,9 +1995,9 @@ Lloh243:
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x21, x0
-Lloh244:
+Lloh254:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.75@PAGE
-Lloh245:
+Lloh255:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.75@PAGEOFF]
 	fmov	d0, #1.00000000
 	bl	_objc_msgSend
@@ -1894,34 +2010,34 @@ Lloh245:
 	movk	x17, #27361, lsl #48
 	pacda	x16, x17
 	str	x16, [sp, #56]
-Lloh246:
-	adrp	x9, lCPI14_2@PAGE
-Lloh247:
-	ldr	d0, [x9, lCPI14_2@PAGEOFF]
+Lloh256:
+	adrp	x9, lCPI15_2@PAGE
+Lloh257:
+	ldr	d0, [x9, lCPI15_2@PAGEOFF]
 	str	d0, [sp, #64]
 	add	x8, x8, #16
 	adrp	x16, "___41-[MWTrafficLightsView showBubbleAtIndex:]_block_invoke"@PAGE
 	add	x16, x16, "___41-[MWTrafficLightsView showBubbleAtIndex:]_block_invoke"@PAGEOFF
 	pacia	x16, x8
-Lloh248:
+Lloh258:
 	adrp	x8, "___block_descriptor_40_e8_32s_e5_v8?0l"@PAGE
-Lloh249:
+Lloh259:
 	add	x8, x8, "___block_descriptor_40_e8_32s_e5_v8?0l"@PAGEOFF
 	stp	x16, x8, [sp, #72]
 	str	x19, [sp, #88]
-Lloh250:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.110@PAGE
-Lloh251:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.110@PAGEOFF]
+Lloh260:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.112@PAGE
+Lloh261:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.112@PAGEOFF]
 	add	x2, sp, #56
-LBB14_9:
+LBB15_9:
 	mov	x0, x19
 	mov	x3, #0                          ; =0x0
 	bl	_objc_msgSend
-LBB14_10:
+LBB15_10:
 	mov	x0, x20
 	bl	_objc_release
-LBB14_11:
+LBB15_11:
 	ldp	x29, x30, [sp, #256]            ; 16-byte Folded Reload
 	ldp	x20, x19, [sp, #240]            ; 16-byte Folded Reload
 	ldp	x22, x21, [sp, #224]            ; 16-byte Folded Reload
@@ -1929,36 +2045,36 @@ LBB14_11:
 	ldp	d9, d8, [sp, #192]              ; 16-byte Folded Reload
 	add	sp, sp, #272
 	autibsp
-LBB14_12:
+LBB15_12:
 	ret
-	.loh AdrpLdr	Lloh198, Lloh199
-	.loh AdrpLdr	Lloh196, Lloh197
-	.loh AdrpLdr	Lloh204, Lloh205
-	.loh AdrpLdr	Lloh202, Lloh203
-	.loh AdrpLdr	Lloh200, Lloh201
-	.loh AdrpLdr	Lloh210, Lloh211
 	.loh AdrpLdr	Lloh208, Lloh209
 	.loh AdrpLdr	Lloh206, Lloh207
-	.loh AdrpLdr	Lloh222, Lloh223
+	.loh AdrpLdr	Lloh214, Lloh215
+	.loh AdrpLdr	Lloh212, Lloh213
+	.loh AdrpLdr	Lloh210, Lloh211
 	.loh AdrpLdr	Lloh220, Lloh221
 	.loh AdrpLdr	Lloh218, Lloh219
 	.loh AdrpLdr	Lloh216, Lloh217
-	.loh AdrpLdr	Lloh214, Lloh215
-	.loh AdrpLdr	Lloh212, Lloh213
-	.loh AdrpLdr	Lloh228, Lloh229
-	.loh AdrpAdd	Lloh226, Lloh227
-	.loh AdrpLdr	Lloh224, Lloh225
-	.loh AdrpLdr	Lloh236, Lloh237
-	.loh AdrpLdr	Lloh234, Lloh235
 	.loh AdrpLdr	Lloh232, Lloh233
 	.loh AdrpLdr	Lloh230, Lloh231
-	.loh AdrpLdr	Lloh250, Lloh251
-	.loh AdrpAdd	Lloh248, Lloh249
+	.loh AdrpLdr	Lloh228, Lloh229
+	.loh AdrpLdr	Lloh226, Lloh227
+	.loh AdrpLdr	Lloh224, Lloh225
+	.loh AdrpLdr	Lloh222, Lloh223
+	.loh AdrpLdr	Lloh238, Lloh239
+	.loh AdrpAdd	Lloh236, Lloh237
+	.loh AdrpLdr	Lloh234, Lloh235
 	.loh AdrpLdr	Lloh246, Lloh247
 	.loh AdrpLdr	Lloh244, Lloh245
 	.loh AdrpLdr	Lloh242, Lloh243
 	.loh AdrpLdr	Lloh240, Lloh241
-	.loh AdrpLdr	Lloh238, Lloh239
+	.loh AdrpLdr	Lloh260, Lloh261
+	.loh AdrpAdd	Lloh258, Lloh259
+	.loh AdrpLdr	Lloh256, Lloh257
+	.loh AdrpLdr	Lloh254, Lloh255
+	.loh AdrpLdr	Lloh252, Lloh253
+	.loh AdrpLdr	Lloh250, Lloh251
+	.loh AdrpLdr	Lloh248, Lloh249
 	.cfi_endproc
                                         ; -- End function
 	.p2align	2                               ; -- Begin function __41-[MWTrafficLightsView showBubbleAtIndex:]_block_invoke
@@ -1976,25 +2092,25 @@ LBB14_12:
 	.cfi_offset w19, -24
 	.cfi_offset w20, -32
 	ldr	x0, [x0, #32]
-Lloh252:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.103@PAGE
-Lloh253:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.103@PAGEOFF]
+Lloh262:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.105@PAGE
+Lloh263:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.105@PAGEOFF]
 	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x19, x0
-Lloh254:
+Lloh264:
 	adrp	x8, _CGAffineTransformIdentity@GOTPAGE
-Lloh255:
+Lloh265:
 	ldr	x8, [x8, _CGAffineTransformIdentity@GOTPAGEOFF]
 	ldp	q0, q1, [x8]
 	stp	q0, q1, [sp]
 	ldr	q0, [x8, #32]
 	str	q0, [sp, #32]
-Lloh256:
+Lloh266:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.73@PAGE
-Lloh257:
+Lloh267:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.73@PAGEOFF]
 	mov	x2, sp
 	bl	_objc_msgSend
@@ -2004,9 +2120,9 @@ Lloh257:
 	ldp	x20, x19, [sp, #48]             ; 16-byte Folded Reload
 	add	sp, sp, #80
 	retab
-	.loh AdrpLdr	Lloh256, Lloh257
-	.loh AdrpLdrGot	Lloh254, Lloh255
-	.loh AdrpLdr	Lloh252, Lloh253
+	.loh AdrpLdr	Lloh266, Lloh267
+	.loh AdrpLdrGot	Lloh264, Lloh265
+	.loh AdrpLdr	Lloh262, Lloh263
 	.cfi_endproc
                                         ; -- End function
 	.private_extern	___copy_helper_block_e8_32s ; -- Begin function __copy_helper_block_e8_32s
@@ -2031,8 +2147,8 @@ ___destroy_helper_block_e8_32s:         ; @__destroy_helper_block_e8_32s
 	b	_objc_release
 	.cfi_endproc
                                         ; -- End function
-	.p2align	2                               ; -- Begin function __41-[MWTrafficLightsView showBubbleAtIndex:]_block_invoke.111
-"___41-[MWTrafficLightsView showBubbleAtIndex:]_block_invoke.111": ; @"__41-[MWTrafficLightsView showBubbleAtIndex:]_block_invoke.111"
+	.p2align	2                               ; -- Begin function __41-[MWTrafficLightsView showBubbleAtIndex:]_block_invoke.113
+"___41-[MWTrafficLightsView showBubbleAtIndex:]_block_invoke.113": ; @"__41-[MWTrafficLightsView showBubbleAtIndex:]_block_invoke.113"
 	.cfi_startproc
 ; %bb.0:
 	pacibsp
@@ -2049,17 +2165,17 @@ ___destroy_helper_block_e8_32s:         ; @__destroy_helper_block_e8_32s
 	.cfi_offset b9, -48
 	ldp	d8, d9, [x0, #40]
 	ldr	x0, [x0, #32]
-Lloh258:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.103@PAGE
-Lloh259:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.103@PAGEOFF]
+Lloh268:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.105@PAGE
+Lloh269:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.105@PAGEOFF]
 	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x19, x0
-Lloh260:
+Lloh270:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.71@PAGE
-Lloh261:
+Lloh271:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.71@PAGEOFF]
 	mov.16b	v0, v8
 	mov.16b	v1, v9
@@ -2074,15 +2190,15 @@ Lloh261:
 	brk	#0xc471
 Ltmp10:
 	b	_objc_release
-	.loh AdrpLdr	Lloh260, Lloh261
-	.loh AdrpLdr	Lloh258, Lloh259
+	.loh AdrpLdr	Lloh270, Lloh271
+	.loh AdrpLdr	Lloh268, Lloh269
 	.cfi_endproc
                                         ; -- End function
 	.section	__TEXT,__literal8,8byte_literals
 	.p2align	3, 0x0                          ; -- Begin function -[MWTrafficLightsView hideBubbleAnimated:]
-lCPI19_0:
+lCPI20_0:
 	.quad	0x3f847ae147ae147b              ; double 0.01
-lCPI19_1:
+lCPI20_1:
 	.long	3254779904                      ; 0xc2000000
 	.long	0                               ; 0x0
 	.section	__TEXT,__text,regular,pure_instructions
@@ -2111,36 +2227,36 @@ Lfunc_begin0:
 	.cfi_offset b9, -64
 	mov	x22, x2
 	mov	x19, x0
-Lloh262:
+Lloh272:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.31@PAGE
-Lloh263:
+Lloh273:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.31@PAGEOFF]
 	mov	x2, #-1                         ; =0xffffffffffffffff
 	bl	_objc_msgSend
-Lloh264:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.103@PAGE
-Lloh265:
-	ldr	x21, [x8, _OBJC_SELECTOR_REFERENCES_.103@PAGEOFF]
+Lloh274:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.105@PAGE
+Lloh275:
+	ldr	x21, [x8, _OBJC_SELECTOR_REFERENCES_.105@PAGEOFF]
 	mov	x0, x19
 	mov	x1, x21
 	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x20, x0
-Lloh266:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.105@PAGE
-Lloh267:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.105@PAGEOFF]
+Lloh276:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.107@PAGE
+Lloh277:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.107@PAGEOFF]
 	bl	_objc_msgSend
 	mov.16b	v8, v0
 	mov	x0, x20
 	bl	_objc_release
-Lloh268:
-	adrp	x8, lCPI19_0@PAGE
-Lloh269:
-	ldr	d0, [x8, lCPI19_0@PAGEOFF]
+Lloh278:
+	adrp	x8, lCPI20_0@PAGE
+Lloh279:
+	ldr	d0, [x8, lCPI20_0@PAGEOFF]
 	fcmp	d8, d0
-	b.ls	LBB19_6
+	b.ls	LBB20_6
 ; %bb.1:
 	add	x8, sp, #56
 	adrp	x16, __NSConcreteStackBlock@GOTPAGE
@@ -2149,25 +2265,25 @@ Lloh269:
 	movk	x17, #27361, lsl #48
 	pacda	x16, x17
 	str	x16, [sp, #56]
-Lloh270:
-	adrp	x9, lCPI19_1@PAGE
-Lloh271:
-	ldr	d8, [x9, lCPI19_1@PAGEOFF]
+Lloh280:
+	adrp	x9, lCPI20_1@PAGE
+Lloh281:
+	ldr	d8, [x9, lCPI20_1@PAGEOFF]
 	str	d8, [sp, #64]
 	add	x8, x8, #16
 	adrp	x16, "___42-[MWTrafficLightsView hideBubbleAnimated:]_block_invoke"@PAGE
 	add	x16, x16, "___42-[MWTrafficLightsView hideBubbleAnimated:]_block_invoke"@PAGEOFF
 	pacia	x16, x8
-Lloh272:
+Lloh282:
 	adrp	x8, "___block_descriptor_40_e8_32s_e5_v8?0l"@PAGE
-Lloh273:
+Lloh283:
 	add	x8, x8, "___block_descriptor_40_e8_32s_e5_v8?0l"@PAGEOFF
 	stp	x16, x8, [sp, #72]
 	str	x19, [sp, #88]
 	add	x0, sp, #56
 	bl	_objc_retainBlock
 	mov	x20, x0
-	tbz	w22, #0, LBB19_4
+	tbz	w22, #0, LBB20_4
 ; %bb.2:
 	add	x0, sp, #48
 	mov	x1, x19
@@ -2184,18 +2300,18 @@ Lloh273:
 	adrp	x16, "___42-[MWTrafficLightsView hideBubbleAnimated:]_block_invoke_2"@PAGE
 	add	x16, x16, "___42-[MWTrafficLightsView hideBubbleAnimated:]_block_invoke_2"@PAGEOFF
 	pacia	x16, x8
-Lloh274:
+Lloh284:
 	adrp	x8, "___block_descriptor_40_e8_32w_e8_v12?0B8l"@PAGE
-Lloh275:
+Lloh285:
 	add	x8, x8, "___block_descriptor_40_e8_32w_e8_v12?0B8l"@PAGEOFF
 	stp	x16, x8, [sp, #24]
 	add	x0, x21, #32
 	add	x1, sp, #48
 	bl	_objc_copyWeak
-Lloh276:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.110@PAGE
-Lloh277:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.110@PAGEOFF]
+Lloh286:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.112@PAGE
+Lloh287:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.112@PAGEOFF]
 Ltmp0:
 	add	x3, sp, #8
 	mov	x0, x19
@@ -2207,8 +2323,8 @@ Ltmp1:
 	bl	_objc_destroyWeak
 	add	x0, sp, #48
 	bl	_objc_destroyWeak
-	b	LBB19_5
-LBB19_4:
+	b	LBB20_5
+LBB20_4:
 	mov	x8, x20
 	ldr	x9, [x8, #16]!
 	mov	x0, x20
@@ -2219,25 +2335,25 @@ LBB19_4:
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x19, x0
-Lloh278:
+Lloh288:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.75@PAGE
-Lloh279:
+Lloh289:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.75@PAGEOFF]
 	movi.2d	v0, #0000000000000000
 	bl	_objc_msgSend
 	mov	x0, x19
 	bl	_objc_release
-LBB19_5:
+LBB20_5:
 	mov	x0, x20
 	bl	_objc_release
-LBB19_6:
+LBB20_6:
 	ldp	x29, x30, [sp, #144]            ; 16-byte Folded Reload
 	ldp	x20, x19, [sp, #128]            ; 16-byte Folded Reload
 	ldp	x22, x21, [sp, #112]            ; 16-byte Folded Reload
 	ldp	d9, d8, [sp, #96]               ; 16-byte Folded Reload
 	add	sp, sp, #160
 	retab
-LBB19_7:
+LBB20_7:
 Ltmp2:
 	mov	x19, x0
 	add	x0, x21, #32
@@ -2246,20 +2362,20 @@ Ltmp2:
 	bl	_objc_destroyWeak
 	mov	x0, x19
 	bl	__Unwind_Resume
-	.loh AdrpLdr	Lloh268, Lloh269
-	.loh AdrpLdr	Lloh266, Lloh267
-	.loh AdrpLdr	Lloh264, Lloh265
-	.loh AdrpLdr	Lloh262, Lloh263
-	.loh AdrpAdd	Lloh272, Lloh273
-	.loh AdrpLdr	Lloh270, Lloh271
-	.loh AdrpLdr	Lloh276, Lloh277
-	.loh AdrpAdd	Lloh274, Lloh275
 	.loh AdrpLdr	Lloh278, Lloh279
+	.loh AdrpLdr	Lloh276, Lloh277
+	.loh AdrpLdr	Lloh274, Lloh275
+	.loh AdrpLdr	Lloh272, Lloh273
+	.loh AdrpAdd	Lloh282, Lloh283
+	.loh AdrpLdr	Lloh280, Lloh281
+	.loh AdrpLdr	Lloh286, Lloh287
+	.loh AdrpAdd	Lloh284, Lloh285
+	.loh AdrpLdr	Lloh288, Lloh289
 Lfunc_end0:
 	.cfi_endproc
 	.section	__TEXT,__gcc_except_tab
 	.p2align	2, 0x0
-GCC_except_table19:
+GCC_except_table20:
 Lexception0:
 	.byte	255                             ; @LPStart Encoding = omit
 	.byte	255                             ; @TType Encoding = omit
@@ -2283,7 +2399,7 @@ Lcst_end0:
                                         ; -- End function
 	.section	__TEXT,__literal8,8byte_literals
 	.p2align	3, 0x0                          ; -- Begin function __42-[MWTrafficLightsView hideBubbleAnimated:]_block_invoke
-lCPI20_0:
+lCPI21_0:
 	.quad	0x3fc999999999999a              ; double 0.20000000000000001
 	.section	__TEXT,__text,regular,pure_instructions
 	.p2align	2
@@ -2301,18 +2417,18 @@ lCPI20_0:
 	.cfi_offset w19, -24
 	.cfi_offset w20, -32
 	mov	x19, x0
-Lloh280:
-	adrp	x8, lCPI20_0@PAGE
-Lloh281:
-	ldr	d0, [x8, lCPI20_0@PAGEOFF]
+Lloh290:
+	adrp	x8, lCPI21_0@PAGE
+Lloh291:
+	ldr	d0, [x8, lCPI21_0@PAGEOFF]
 	add	x8, sp, #48
 	mov.16b	v1, v0
 	bl	_CGAffineTransformMakeScale
 	ldr	x0, [x19, #32]
-Lloh282:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.103@PAGE
-Lloh283:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.103@PAGEOFF]
+Lloh292:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.105@PAGE
+Lloh293:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.105@PAGEOFF]
 	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
@@ -2321,9 +2437,9 @@ Lloh283:
 	stp	q0, q1, [sp]
 	ldr	q0, [sp, #80]
 	str	q0, [sp, #32]
-Lloh284:
+Lloh294:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.73@PAGE
-Lloh285:
+Lloh295:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.73@PAGEOFF]
 	mov	x2, sp
 	bl	_objc_msgSend
@@ -2333,14 +2449,14 @@ Lloh285:
 	ldp	x20, x19, [sp, #96]             ; 16-byte Folded Reload
 	add	sp, sp, #128
 	retab
-	.loh AdrpLdr	Lloh284, Lloh285
-	.loh AdrpLdr	Lloh282, Lloh283
-	.loh AdrpLdr	Lloh280, Lloh281
+	.loh AdrpLdr	Lloh294, Lloh295
+	.loh AdrpLdr	Lloh292, Lloh293
+	.loh AdrpLdr	Lloh290, Lloh291
 	.cfi_endproc
                                         ; -- End function
 	.section	__TEXT,__literal8,8byte_literals
 	.p2align	3, 0x0                          ; -- Begin function __42-[MWTrafficLightsView hideBubbleAnimated:]_block_invoke_2
-lCPI21_0:
+lCPI22_0:
 	.quad	0x3f847ae147ae147b              ; double 0.01
 	.section	__TEXT,__text,regular,pure_instructions
 	.p2align	2
@@ -2365,40 +2481,40 @@ lCPI21_0:
 	add	x0, x0, #32
 	bl	_objc_loadWeakRetained
 	mov	x19, x0
-	cbz	x0, LBB21_4
+	cbz	x0, LBB22_4
 ; %bb.1:
-Lloh286:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.101@PAGE
-Lloh287:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.101@PAGEOFF]
+Lloh296:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.103@PAGE
+Lloh297:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.103@PAGEOFF]
 	mov	x0, x19
 	bl	_objc_msgSend
-	tbz	x0, #63, LBB21_4
+	tbz	x0, #63, LBB22_4
 ; %bb.2:
-Lloh288:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.103@PAGE
-Lloh289:
-	ldr	x20, [x8, _OBJC_SELECTOR_REFERENCES_.103@PAGEOFF]
+Lloh298:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.105@PAGE
+Lloh299:
+	ldr	x20, [x8, _OBJC_SELECTOR_REFERENCES_.105@PAGEOFF]
 	mov	x0, x19
 	mov	x1, x20
 	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x21, x0
-Lloh290:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.105@PAGE
-Lloh291:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.105@PAGEOFF]
+Lloh300:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.107@PAGE
+Lloh301:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.107@PAGEOFF]
 	bl	_objc_msgSend
 	mov.16b	v8, v0
 	mov	x0, x21
 	bl	_objc_release
-Lloh292:
-	adrp	x8, lCPI21_0@PAGE
-Lloh293:
-	ldr	d0, [x8, lCPI21_0@PAGEOFF]
+Lloh302:
+	adrp	x8, lCPI22_0@PAGE
+Lloh303:
+	ldr	d0, [x8, lCPI22_0@PAGEOFF]
 	fcmp	d8, d0
-	b.le	LBB21_4
+	b.le	LBB22_4
 ; %bb.3:
 	mov	x0, x19
 	mov	x1, x20
@@ -2406,15 +2522,15 @@ Lloh293:
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x20, x0
-Lloh294:
+Lloh304:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.75@PAGE
-Lloh295:
+Lloh305:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.75@PAGEOFF]
 	movi.2d	v0, #0000000000000000
 	bl	_objc_msgSend
 	mov	x0, x20
 	bl	_objc_release
-LBB21_4:
+LBB22_4:
 	mov	x0, x19
 	ldp	x29, x30, [sp, #48]             ; 16-byte Folded Reload
 	ldp	x20, x19, [sp, #32]             ; 16-byte Folded Reload
@@ -2426,11 +2542,11 @@ LBB21_4:
 	brk	#0xc471
 Ltmp11:
 	b	_objc_release
-	.loh AdrpLdr	Lloh286, Lloh287
-	.loh AdrpLdr	Lloh292, Lloh293
-	.loh AdrpLdr	Lloh290, Lloh291
-	.loh AdrpLdr	Lloh288, Lloh289
-	.loh AdrpLdr	Lloh294, Lloh295
+	.loh AdrpLdr	Lloh296, Lloh297
+	.loh AdrpLdr	Lloh302, Lloh303
+	.loh AdrpLdr	Lloh300, Lloh301
+	.loh AdrpLdr	Lloh298, Lloh299
+	.loh AdrpLdr	Lloh304, Lloh305
 	.cfi_endproc
                                         ; -- End function
 	.private_extern	___copy_helper_block_e8_32w ; -- Begin function __copy_helper_block_e8_32w
@@ -2460,13 +2576,13 @@ ___destroy_helper_block_e8_32w:         ; @__destroy_helper_block_e8_32w
 "-[MWTrafficLightsView resetPressedState]": ; @"\01-[MWTrafficLightsView resetPressedState]"
 	.cfi_startproc
 ; %bb.0:
-Lloh296:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.116@PAGE
-Lloh297:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.116@PAGEOFF]
+Lloh306:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.118@PAGE
+Lloh307:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.118@PAGEOFF]
 	mov	w2, #0                          ; =0x0
 	b	_objc_msgSend
-	.loh AdrpLdr	Lloh296, Lloh297
+	.loh AdrpLdr	Lloh306, Lloh307
 	.cfi_endproc
                                         ; -- End function
 	.p2align	2                               ; -- Begin function -[MWTrafficLightsView handlePressGesture:]
@@ -2489,26 +2605,26 @@ Lloh297:
 	.cfi_offset w23, -56
 	.cfi_offset w24, -64
 	mov	x19, x0
-Lloh298:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.118@PAGE
-Lloh299:
-	ldr	x20, [x8, _OBJC_SELECTOR_REFERENCES_.118@PAGEOFF]
+Lloh308:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.120@PAGE
+Lloh309:
+	ldr	x20, [x8, _OBJC_SELECTOR_REFERENCES_.120@PAGEOFF]
 	mov	x0, x2
 	bl	_objc_retain
 	mov	x22, x0
 	mov	x1, x20
 	mov	x2, x19
 	bl	_objc_msgSend
-Lloh300:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.120@PAGE
-Lloh301:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.120@PAGEOFF]
+Lloh310:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.122@PAGE
+Lloh311:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.122@PAGEOFF]
 	mov	x0, x19
 	bl	_objc_msgSend
 	mov	x20, x0
-Lloh302:
+Lloh312:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.6@PAGE
-Lloh303:
+Lloh313:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.6@PAGEOFF]
 	mov	x0, x22
 	bl	_objc_msgSend
@@ -2517,14 +2633,14 @@ Lloh303:
 	bl	_objc_release
 	sub	x8, x21, #1
 	cmp	x8, #1
-	b.hi	LBB25_3
+	b.hi	LBB26_3
 ; %bb.1:
-	tbnz	x20, #63, LBB25_9
+	tbnz	x20, #63, LBB26_9
 ; %bb.2:
-Lloh304:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.122@PAGE
-Lloh305:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.122@PAGEOFF]
+Lloh314:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.124@PAGE
+Lloh315:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.124@PAGEOFF]
 	mov	x0, x19
 	mov	x2, x20
 	ldp	x29, x30, [sp, #48]             ; 16-byte Folded Reload
@@ -2537,39 +2653,39 @@ Lloh305:
 	brk	#0xc471
 Ltmp12:
 	b	_objc_msgSend
-LBB25_3:
+LBB26_3:
 	cmp	x21, #3
-	b.ne	LBB25_7
+	b.ne	LBB26_7
 ; %bb.4:
-Lloh306:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.116@PAGE
-Lloh307:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.116@PAGEOFF]
+Lloh316:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.118@PAGE
+Lloh317:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.118@PAGEOFF]
 	mov	x0, x19
 	mov	w2, #1                          ; =0x1
 	bl	_objc_msgSend
-	tbnz	x20, #63, LBB25_9
+	tbnz	x20, #63, LBB26_9
 ; %bb.5:
-Lloh308:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.124@PAGE
-Lloh309:
-	ldr	x21, [x8, _OBJC_SELECTOR_REFERENCES_.124@PAGEOFF]
+Lloh318:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.126@PAGE
+Lloh319:
+	ldr	x21, [x8, _OBJC_SELECTOR_REFERENCES_.126@PAGEOFF]
 	mov	x0, x19
 	mov	x1, x21
 	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x22, x0
-Lloh310:
+Lloh320:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.16@PAGE
-Lloh311:
+Lloh321:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.16@PAGEOFF]
 	bl	_objc_msgSend
 	mov	x23, x0
 	mov	x0, x22
 	bl	_objc_release
 	cmp	x20, x23
-	b.ge	LBB25_9
+	b.ge	LBB26_9
 ; %bb.6:
 	mov	x0, x19
 	mov	x1, x21
@@ -2577,9 +2693,9 @@ Lloh311:
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x19, x0
-Lloh312:
+Lloh322:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.53@PAGE
-Lloh313:
+Lloh323:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.53@PAGEOFF]
 	mov	x2, x20
 	bl	_objc_msgSend
@@ -2588,10 +2704,10 @@ Lloh313:
 	mov	x20, x0
 	mov	x0, x19
 	bl	_objc_release
-Lloh314:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.126@PAGE
-Lloh315:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.126@PAGEOFF]
+Lloh324:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.128@PAGE
+Lloh325:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.128@PAGEOFF]
 	mov	x0, x20
 	mov	w2, #64                         ; =0x40
 	bl	_objc_msgSend
@@ -2606,15 +2722,15 @@ Lloh315:
 	brk	#0xc471
 Ltmp13:
 	b	_objc_release
-LBB25_7:
+LBB26_7:
 	and	x8, x21, #0xfffffffffffffffe
 	cmp	x8, #4
-	b.ne	LBB25_9
+	b.ne	LBB26_9
 ; %bb.8:
-Lloh316:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.116@PAGE
-Lloh317:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.116@PAGEOFF]
+Lloh326:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.118@PAGE
+Lloh327:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.118@PAGEOFF]
 	mov	x0, x19
 	mov	w2, #1                          ; =0x1
 	ldp	x29, x30, [sp, #48]             ; 16-byte Folded Reload
@@ -2627,22 +2743,22 @@ Lloh317:
 	brk	#0xc471
 Ltmp14:
 	b	_objc_msgSend
-LBB25_9:
+LBB26_9:
 	ldp	x29, x30, [sp, #48]             ; 16-byte Folded Reload
 	ldp	x20, x19, [sp, #32]             ; 16-byte Folded Reload
 	ldp	x22, x21, [sp, #16]             ; 16-byte Folded Reload
 	ldp	x24, x23, [sp], #64             ; 16-byte Folded Reload
 	retab
-	.loh AdrpLdr	Lloh302, Lloh303
-	.loh AdrpLdr	Lloh300, Lloh301
-	.loh AdrpLdr	Lloh298, Lloh299
-	.loh AdrpLdr	Lloh304, Lloh305
-	.loh AdrpLdr	Lloh306, Lloh307
+	.loh AdrpLdr	Lloh312, Lloh313
 	.loh AdrpLdr	Lloh310, Lloh311
 	.loh AdrpLdr	Lloh308, Lloh309
 	.loh AdrpLdr	Lloh314, Lloh315
-	.loh AdrpLdr	Lloh312, Lloh313
 	.loh AdrpLdr	Lloh316, Lloh317
+	.loh AdrpLdr	Lloh320, Lloh321
+	.loh AdrpLdr	Lloh318, Lloh319
+	.loh AdrpLdr	Lloh324, Lloh325
+	.loh AdrpLdr	Lloh322, Lloh323
+	.loh AdrpLdr	Lloh326, Lloh327
 	.cfi_endproc
                                         ; -- End function
 	.p2align	2                               ; -- Begin function -[MWTrafficLightsView layoutSubviews]
@@ -2678,20 +2794,20 @@ LBB25_9:
 	.cfi_offset b10, -120
 	.cfi_offset b11, -128
 	mov	x19, x0
-Lloh318:
+Lloh328:
 	adrp	x8, l_OBJC_CLASSLIST_SUP_REFS_$_@PAGE
-Lloh319:
+Lloh329:
 	ldr	x8, [x8, l_OBJC_CLASSLIST_SUP_REFS_$_@PAGEOFF]
 	stp	x0, x8, [sp, #48]
-Lloh320:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.128@PAGE
-Lloh321:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.128@PAGEOFF]
+Lloh330:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.130@PAGE
+Lloh331:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.130@PAGEOFF]
 	add	x0, sp, #48
 	bl	_objc_msgSendSuper2
-Lloh322:
+Lloh332:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.35@PAGE
-Lloh323:
+Lloh333:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.35@PAGEOFF]
 	mov	x0, x19
 	str	x1, [sp, #40]                   ; 8-byte Folded Spill
@@ -2700,19 +2816,19 @@ Lloh323:
 	mov.16b	v9, v1
 	mov.16b	v10, v2
 	mov.16b	v11, v3
-Lloh324:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.130@PAGE
-Lloh325:
-	ldr	x20, [x8, _OBJC_SELECTOR_REFERENCES_.130@PAGEOFF]
+Lloh334:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.132@PAGE
+Lloh335:
+	ldr	x20, [x8, _OBJC_SELECTOR_REFERENCES_.132@PAGEOFF]
 	mov	x0, x19
 	mov	x1, x20
 	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x21, x0
-Lloh326:
+Lloh336:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.37@PAGE
-Lloh327:
+Lloh337:
 	ldr	x22, [x8, _OBJC_SELECTOR_REFERENCES_.37@PAGEOFF]
 	mov	x1, x22
 	mov.16b	v0, v8
@@ -2734,19 +2850,19 @@ Lloh327:
 	str	x0, [sp, #8]                    ; 8-byte Folded Spill
 	mov	x0, x20
 	bl	_objc_release
-Lloh328:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.124@PAGE
-Lloh329:
-	ldr	x23, [x8, _OBJC_SELECTOR_REFERENCES_.124@PAGEOFF]
+Lloh338:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.126@PAGE
+Lloh339:
+	ldr	x23, [x8, _OBJC_SELECTOR_REFERENCES_.126@PAGEOFF]
 	mov	x0, x19
 	mov	x1, x23
 	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x20, x0
-Lloh330:
+Lloh340:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.16@PAGE
-Lloh331:
+Lloh341:
 	ldr	x28, [x8, _OBJC_SELECTOR_REFERENCES_.16@PAGEOFF]
 	mov	x1, x28
 	bl	_objc_msgSend
@@ -2754,35 +2870,35 @@ Lloh331:
 	mov	x0, x20
 	bl	_objc_release
 	cmp	x21, #1
-	b.lt	LBB26_3
+	b.lt	LBB27_3
 ; %bb.1:
 	mov	x25, #0                         ; =0x0
-Lloh332:
+Lloh342:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.53@PAGE
-Lloh333:
+Lloh343:
 	ldr	x26, [x8, _OBJC_SELECTOR_REFERENCES_.53@PAGEOFF]
-Lloh334:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.132@PAGE
-Lloh335:
-	ldr	x9, [x8, _OBJC_SELECTOR_REFERENCES_.132@PAGEOFF]
-Lloh336:
+Lloh344:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.134@PAGE
+Lloh345:
+	ldr	x9, [x8, _OBJC_SELECTOR_REFERENCES_.134@PAGEOFF]
+Lloh346:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.48@PAGE
-Lloh337:
+Lloh347:
 	ldr	x8, [x8, _OBJC_SELECTOR_REFERENCES_.48@PAGEOFF]
 	stp	x8, x9, [sp, #24]               ; 16-byte Folded Spill
-Lloh338:
+Lloh348:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.55@PAGE
-Lloh339:
+Lloh349:
 	ldr	x8, [x8, _OBJC_SELECTOR_REFERENCES_.55@PAGEOFF]
 	str	x8, [sp, #16]                   ; 8-byte Folded Spill
 	fmov	d9, #-8.00000000
 	mov	x8, #4630826316843712512        ; =0x4044000000000000
 	fmov	d8, x8
-Lloh340:
+Lloh350:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.57@PAGE
-Lloh341:
+Lloh351:
 	ldr	x21, [x8, _OBJC_SELECTOR_REFERENCES_.57@PAGEOFF]
-LBB26_2:                                ; =>This Inner Loop Header: Depth=1
+LBB27_2:                                ; =>This Inner Loop Header: Depth=1
 	mov	x0, x19
 	mov	x1, x23
 	bl	_objc_msgSend
@@ -2864,23 +2980,23 @@ LBB26_2:                                ; =>This Inner Loop Header: Depth=1
 	mov	x0, x24
 	bl	_objc_release
 	cmp	x25, x27
-	b.lt	LBB26_2
-LBB26_3:
+	b.lt	LBB27_2
+LBB27_3:
 	ldr	x25, [sp, #40]                  ; 8-byte Folded Reload
-Lloh342:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.103@PAGE
-Lloh343:
-	ldr	x20, [x8, _OBJC_SELECTOR_REFERENCES_.103@PAGEOFF]
+Lloh352:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.105@PAGE
+Lloh353:
+	ldr	x20, [x8, _OBJC_SELECTOR_REFERENCES_.105@PAGEOFF]
 	mov	x0, x19
 	mov	x1, x20
 	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x21, x0
-Lloh344:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.134@PAGE
-Lloh345:
-	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.134@PAGEOFF]
+Lloh354:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.97@PAGE
+Lloh355:
+	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.97@PAGEOFF]
 	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
@@ -2890,7 +3006,7 @@ Lloh345:
 	bl	_objc_release
 	ldr	x24, [sp, #8]                   ; 8-byte Folded Reload
 	cmp	x23, x24
-	b.eq	LBB26_5
+	b.eq	LBB27_5
 ; %bb.4:
 	mov	x0, x19
 	mov	x1, x20
@@ -2898,25 +3014,25 @@ Lloh345:
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x21, x0
-Lloh346:
+Lloh356:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.43@PAGE
-Lloh347:
+Lloh357:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.43@PAGEOFF]
 	mov	x0, x24
 	mov	x2, x21
 	bl	_objc_msgSend
 	mov	x0, x21
 	bl	_objc_release
-LBB26_5:
+LBB27_5:
 	mov	x0, x19
 	mov	x1, x20
 	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x21, x0
-Lloh348:
+Lloh358:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.69@PAGE
-Lloh349:
+Lloh359:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.69@PAGEOFF]
 	mov	x8, #4635329916471083008        ; =0x4054000000000000
 	fmov	d2, x8
@@ -2938,10 +3054,10 @@ Lloh349:
 	mov.16b	v9, v1
 	mov.16b	v10, v2
 	mov.16b	v11, v3
-Lloh350:
-	adrp	x8, _OBJC_SELECTOR_REFERENCES_.107@PAGE
-Lloh351:
-	ldr	x21, [x8, _OBJC_SELECTOR_REFERENCES_.107@PAGEOFF]
+Lloh360:
+	adrp	x8, _OBJC_SELECTOR_REFERENCES_.109@PAGE
+Lloh361:
+	ldr	x21, [x8, _OBJC_SELECTOR_REFERENCES_.109@PAGEOFF]
 	mov	x0, x19
 	mov	x1, x21
 	bl	_objc_msgSend
@@ -2964,17 +3080,17 @@ Lloh351:
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x19, x0
-Lloh352:
+Lloh362:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.55@PAGE
-Lloh353:
+Lloh363:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.55@PAGEOFF]
 	bl	_objc_msgSend
 	mov	x29, x29
 	bl	_objc_retainAutoreleasedReturnValue
 	mov	x20, x0
-Lloh354:
+Lloh364:
 	adrp	x8, _OBJC_SELECTOR_REFERENCES_.57@PAGE
-Lloh355:
+Lloh365:
 	ldr	x1, [x8, _OBJC_SELECTOR_REFERENCES_.57@PAGEOFF]
 	mov	x8, #4630826316843712512        ; =0x4044000000000000
 	fmov	d0, x8
@@ -2995,41 +3111,41 @@ Lloh355:
 	ldp	d11, d10, [sp, #64]             ; 16-byte Folded Reload
 	add	sp, sp, #192
 	retab
-	.loh AdrpLdr	Lloh330, Lloh331
-	.loh AdrpLdr	Lloh328, Lloh329
-	.loh AdrpLdr	Lloh326, Lloh327
-	.loh AdrpLdr	Lloh324, Lloh325
-	.loh AdrpLdr	Lloh322, Lloh323
-	.loh AdrpLdr	Lloh320, Lloh321
-	.loh AdrpLdr	Lloh318, Lloh319
 	.loh AdrpLdr	Lloh340, Lloh341
 	.loh AdrpLdr	Lloh338, Lloh339
 	.loh AdrpLdr	Lloh336, Lloh337
-	.loh AdrpAdrp	Lloh334, Lloh336
 	.loh AdrpLdr	Lloh334, Lloh335
-	.loh AdrpAdrp	Lloh332, Lloh334
 	.loh AdrpLdr	Lloh332, Lloh333
-	.loh AdrpLdr	Lloh344, Lloh345
-	.loh AdrpLdr	Lloh342, Lloh343
-	.loh AdrpLdr	Lloh346, Lloh347
-	.loh AdrpLdr	Lloh354, Lloh355
-	.loh AdrpLdr	Lloh352, Lloh353
+	.loh AdrpLdr	Lloh330, Lloh331
+	.loh AdrpLdr	Lloh328, Lloh329
 	.loh AdrpLdr	Lloh350, Lloh351
 	.loh AdrpLdr	Lloh348, Lloh349
+	.loh AdrpLdr	Lloh346, Lloh347
+	.loh AdrpAdrp	Lloh344, Lloh346
+	.loh AdrpLdr	Lloh344, Lloh345
+	.loh AdrpAdrp	Lloh342, Lloh344
+	.loh AdrpLdr	Lloh342, Lloh343
+	.loh AdrpLdr	Lloh354, Lloh355
+	.loh AdrpLdr	Lloh352, Lloh353
+	.loh AdrpLdr	Lloh356, Lloh357
+	.loh AdrpLdr	Lloh364, Lloh365
+	.loh AdrpLdr	Lloh362, Lloh363
+	.loh AdrpLdr	Lloh360, Lloh361
+	.loh AdrpLdr	Lloh358, Lloh359
 	.cfi_endproc
                                         ; -- End function
 	.p2align	2                               ; -- Begin function -[MWTrafficLightsView buttons]
 "-[MWTrafficLightsView buttons]":       ; @"\01-[MWTrafficLightsView buttons]"
 	.cfi_startproc
 ; %bb.0:
-Lloh356:
+Lloh366:
 	adrp	x8, _OBJC_IVAR_$_MWTrafficLightsView._buttons@PAGE
-Lloh357:
+Lloh367:
 	ldrsw	x8, [x8, _OBJC_IVAR_$_MWTrafficLightsView._buttons@PAGEOFF]
 	add	x8, x0, x8
 	ldr	x0, [x8]
 	ret
-	.loh AdrpLdr	Lloh356, Lloh357
+	.loh AdrpLdr	Lloh366, Lloh367
 	.cfi_endproc
                                         ; -- End function
 	.p2align	2                               ; -- Begin function -[MWTrafficLightsView setButtons:]
@@ -3037,27 +3153,27 @@ Lloh357:
 	.cfi_startproc
 ; %bb.0:
 	mov	x1, x2
-Lloh358:
+Lloh368:
 	adrp	x8, _OBJC_IVAR_$_MWTrafficLightsView._buttons@PAGE
-Lloh359:
+Lloh369:
 	ldrsw	x8, [x8, _OBJC_IVAR_$_MWTrafficLightsView._buttons@PAGEOFF]
 	add	x0, x0, x8
 	b	_objc_storeStrong
-	.loh AdrpLdr	Lloh358, Lloh359
+	.loh AdrpLdr	Lloh368, Lloh369
 	.cfi_endproc
                                         ; -- End function
 	.p2align	2                               ; -- Begin function -[MWTrafficLightsView dotColors]
 "-[MWTrafficLightsView dotColors]":     ; @"\01-[MWTrafficLightsView dotColors]"
 	.cfi_startproc
 ; %bb.0:
-Lloh360:
+Lloh370:
 	adrp	x8, _OBJC_IVAR_$_MWTrafficLightsView._dotColors@PAGE
-Lloh361:
+Lloh371:
 	ldrsw	x8, [x8, _OBJC_IVAR_$_MWTrafficLightsView._dotColors@PAGEOFF]
 	add	x8, x0, x8
 	ldr	x0, [x8]
 	ret
-	.loh AdrpLdr	Lloh360, Lloh361
+	.loh AdrpLdr	Lloh370, Lloh371
 	.cfi_endproc
                                         ; -- End function
 	.p2align	2                               ; -- Begin function -[MWTrafficLightsView setDotColors:]
@@ -3065,27 +3181,27 @@ Lloh361:
 	.cfi_startproc
 ; %bb.0:
 	mov	x1, x2
-Lloh362:
+Lloh372:
 	adrp	x8, _OBJC_IVAR_$_MWTrafficLightsView._dotColors@PAGE
-Lloh363:
+Lloh373:
 	ldrsw	x8, [x8, _OBJC_IVAR_$_MWTrafficLightsView._dotColors@PAGEOFF]
 	add	x0, x0, x8
 	b	_objc_storeStrong
-	.loh AdrpLdr	Lloh362, Lloh363
+	.loh AdrpLdr	Lloh372, Lloh373
 	.cfi_endproc
                                         ; -- End function
 	.p2align	2                               ; -- Begin function -[MWTrafficLightsView glassContainer]
 "-[MWTrafficLightsView glassContainer]": ; @"\01-[MWTrafficLightsView glassContainer]"
 	.cfi_startproc
 ; %bb.0:
-Lloh364:
+Lloh374:
 	adrp	x8, _OBJC_IVAR_$_MWTrafficLightsView._glassContainer@PAGE
-Lloh365:
+Lloh375:
 	ldrsw	x8, [x8, _OBJC_IVAR_$_MWTrafficLightsView._glassContainer@PAGEOFF]
 	add	x8, x0, x8
 	ldr	x0, [x8]
 	ret
-	.loh AdrpLdr	Lloh364, Lloh365
+	.loh AdrpLdr	Lloh374, Lloh375
 	.cfi_endproc
                                         ; -- End function
 	.p2align	2                               ; -- Begin function -[MWTrafficLightsView setGlassContainer:]
@@ -3093,27 +3209,27 @@ Lloh365:
 	.cfi_startproc
 ; %bb.0:
 	mov	x1, x2
-Lloh366:
+Lloh376:
 	adrp	x8, _OBJC_IVAR_$_MWTrafficLightsView._glassContainer@PAGE
-Lloh367:
+Lloh377:
 	ldrsw	x8, [x8, _OBJC_IVAR_$_MWTrafficLightsView._glassContainer@PAGEOFF]
 	add	x0, x0, x8
 	b	_objc_storeStrong
-	.loh AdrpLdr	Lloh366, Lloh367
+	.loh AdrpLdr	Lloh376, Lloh377
 	.cfi_endproc
                                         ; -- End function
 	.p2align	2                               ; -- Begin function -[MWTrafficLightsView bubbleGlass]
 "-[MWTrafficLightsView bubbleGlass]":   ; @"\01-[MWTrafficLightsView bubbleGlass]"
 	.cfi_startproc
 ; %bb.0:
-Lloh368:
+Lloh378:
 	adrp	x8, _OBJC_IVAR_$_MWTrafficLightsView._bubbleGlass@PAGE
-Lloh369:
+Lloh379:
 	ldrsw	x8, [x8, _OBJC_IVAR_$_MWTrafficLightsView._bubbleGlass@PAGEOFF]
 	add	x8, x0, x8
 	ldr	x0, [x8]
 	ret
-	.loh AdrpLdr	Lloh368, Lloh369
+	.loh AdrpLdr	Lloh378, Lloh379
 	.cfi_endproc
                                         ; -- End function
 	.p2align	2                               ; -- Begin function -[MWTrafficLightsView setBubbleGlass:]
@@ -3121,27 +3237,27 @@ Lloh369:
 	.cfi_startproc
 ; %bb.0:
 	mov	x1, x2
-Lloh370:
+Lloh380:
 	adrp	x8, _OBJC_IVAR_$_MWTrafficLightsView._bubbleGlass@PAGE
-Lloh371:
+Lloh381:
 	ldrsw	x8, [x8, _OBJC_IVAR_$_MWTrafficLightsView._bubbleGlass@PAGEOFF]
 	add	x0, x0, x8
 	b	_objc_storeStrong
-	.loh AdrpLdr	Lloh370, Lloh371
+	.loh AdrpLdr	Lloh380, Lloh381
 	.cfi_endproc
                                         ; -- End function
 	.p2align	2                               ; -- Begin function -[MWTrafficLightsView bubbleColor]
 "-[MWTrafficLightsView bubbleColor]":   ; @"\01-[MWTrafficLightsView bubbleColor]"
 	.cfi_startproc
 ; %bb.0:
-Lloh372:
+Lloh382:
 	adrp	x8, _OBJC_IVAR_$_MWTrafficLightsView._bubbleColor@PAGE
-Lloh373:
+Lloh383:
 	ldrsw	x8, [x8, _OBJC_IVAR_$_MWTrafficLightsView._bubbleColor@PAGEOFF]
 	add	x8, x0, x8
 	ldr	x0, [x8]
 	ret
-	.loh AdrpLdr	Lloh372, Lloh373
+	.loh AdrpLdr	Lloh382, Lloh383
 	.cfi_endproc
                                         ; -- End function
 	.p2align	2                               ; -- Begin function -[MWTrafficLightsView setBubbleColor:]
@@ -3149,27 +3265,27 @@ Lloh373:
 	.cfi_startproc
 ; %bb.0:
 	mov	x1, x2
-Lloh374:
+Lloh384:
 	adrp	x8, _OBJC_IVAR_$_MWTrafficLightsView._bubbleColor@PAGE
-Lloh375:
+Lloh385:
 	ldrsw	x8, [x8, _OBJC_IVAR_$_MWTrafficLightsView._bubbleColor@PAGEOFF]
 	add	x0, x0, x8
 	b	_objc_storeStrong
-	.loh AdrpLdr	Lloh374, Lloh375
+	.loh AdrpLdr	Lloh384, Lloh385
 	.cfi_endproc
                                         ; -- End function
 	.p2align	2                               ; -- Begin function -[MWTrafficLightsView dotGlasses]
 "-[MWTrafficLightsView dotGlasses]":    ; @"\01-[MWTrafficLightsView dotGlasses]"
 	.cfi_startproc
 ; %bb.0:
-Lloh376:
+Lloh386:
 	adrp	x8, _OBJC_IVAR_$_MWTrafficLightsView._dotGlasses@PAGE
-Lloh377:
+Lloh387:
 	ldrsw	x8, [x8, _OBJC_IVAR_$_MWTrafficLightsView._dotGlasses@PAGEOFF]
 	add	x8, x0, x8
 	ldr	x0, [x8]
 	ret
-	.loh AdrpLdr	Lloh376, Lloh377
+	.loh AdrpLdr	Lloh386, Lloh387
 	.cfi_endproc
                                         ; -- End function
 	.p2align	2                               ; -- Begin function -[MWTrafficLightsView setDotGlasses:]
@@ -3177,41 +3293,41 @@ Lloh377:
 	.cfi_startproc
 ; %bb.0:
 	mov	x1, x2
-Lloh378:
+Lloh388:
 	adrp	x8, _OBJC_IVAR_$_MWTrafficLightsView._dotGlasses@PAGE
-Lloh379:
+Lloh389:
 	ldrsw	x8, [x8, _OBJC_IVAR_$_MWTrafficLightsView._dotGlasses@PAGEOFF]
 	add	x0, x0, x8
 	b	_objc_storeStrong
-	.loh AdrpLdr	Lloh378, Lloh379
+	.loh AdrpLdr	Lloh388, Lloh389
 	.cfi_endproc
                                         ; -- End function
 	.p2align	2                               ; -- Begin function -[MWTrafficLightsView hoveredIndex]
 "-[MWTrafficLightsView hoveredIndex]":  ; @"\01-[MWTrafficLightsView hoveredIndex]"
 	.cfi_startproc
 ; %bb.0:
-Lloh380:
+Lloh390:
 	adrp	x8, _OBJC_IVAR_$_MWTrafficLightsView._hoveredIndex@PAGE
-Lloh381:
+Lloh391:
 	ldrsw	x8, [x8, _OBJC_IVAR_$_MWTrafficLightsView._hoveredIndex@PAGEOFF]
 	add	x8, x0, x8
 	ldr	x0, [x8]
 	ret
-	.loh AdrpLdr	Lloh380, Lloh381
+	.loh AdrpLdr	Lloh390, Lloh391
 	.cfi_endproc
                                         ; -- End function
 	.p2align	2                               ; -- Begin function -[MWTrafficLightsView setHoveredIndex:]
 "-[MWTrafficLightsView setHoveredIndex:]": ; @"\01-[MWTrafficLightsView setHoveredIndex:]"
 	.cfi_startproc
 ; %bb.0:
-Lloh382:
+Lloh392:
 	adrp	x8, _OBJC_IVAR_$_MWTrafficLightsView._hoveredIndex@PAGE
-Lloh383:
+Lloh393:
 	ldrsw	x8, [x8, _OBJC_IVAR_$_MWTrafficLightsView._hoveredIndex@PAGEOFF]
 	add	x8, x0, x8
 	str	x2, [x8]
 	ret
-	.loh AdrpLdr	Lloh382, Lloh383
+	.loh AdrpLdr	Lloh392, Lloh393
 	.cfi_endproc
                                         ; -- End function
 	.p2align	2                               ; -- Begin function -[MWTrafficLightsView .cxx_destruct]
@@ -3228,44 +3344,44 @@ Lloh383:
 	.cfi_offset w19, -24
 	.cfi_offset w20, -32
 	mov	x19, x0
-Lloh384:
+Lloh394:
 	adrp	x8, _OBJC_IVAR_$_MWTrafficLightsView._dotGlasses@PAGE
-Lloh385:
+Lloh395:
 	ldrsw	x8, [x8, _OBJC_IVAR_$_MWTrafficLightsView._dotGlasses@PAGEOFF]
 	add	x0, x0, x8
 	mov	x1, #0                          ; =0x0
 	bl	_objc_storeStrong
-Lloh386:
+Lloh396:
 	adrp	x8, _OBJC_IVAR_$_MWTrafficLightsView._bubbleColor@PAGE
-Lloh387:
+Lloh397:
 	ldrsw	x8, [x8, _OBJC_IVAR_$_MWTrafficLightsView._bubbleColor@PAGEOFF]
 	add	x0, x19, x8
 	mov	x1, #0                          ; =0x0
 	bl	_objc_storeStrong
-Lloh388:
+Lloh398:
 	adrp	x8, _OBJC_IVAR_$_MWTrafficLightsView._bubbleGlass@PAGE
-Lloh389:
+Lloh399:
 	ldrsw	x8, [x8, _OBJC_IVAR_$_MWTrafficLightsView._bubbleGlass@PAGEOFF]
 	add	x0, x19, x8
 	mov	x1, #0                          ; =0x0
 	bl	_objc_storeStrong
-Lloh390:
+Lloh400:
 	adrp	x8, _OBJC_IVAR_$_MWTrafficLightsView._glassContainer@PAGE
-Lloh391:
+Lloh401:
 	ldrsw	x8, [x8, _OBJC_IVAR_$_MWTrafficLightsView._glassContainer@PAGEOFF]
 	add	x0, x19, x8
 	mov	x1, #0                          ; =0x0
 	bl	_objc_storeStrong
-Lloh392:
+Lloh402:
 	adrp	x8, _OBJC_IVAR_$_MWTrafficLightsView._dotColors@PAGE
-Lloh393:
+Lloh403:
 	ldrsw	x8, [x8, _OBJC_IVAR_$_MWTrafficLightsView._dotColors@PAGEOFF]
 	add	x0, x19, x8
 	mov	x1, #0                          ; =0x0
 	bl	_objc_storeStrong
-Lloh394:
+Lloh404:
 	adrp	x8, _OBJC_IVAR_$_MWTrafficLightsView._buttons@PAGE
-Lloh395:
+Lloh405:
 	ldrsw	x8, [x8, _OBJC_IVAR_$_MWTrafficLightsView._buttons@PAGEOFF]
 	add	x0, x19, x8
 	mov	x1, #0                          ; =0x0
@@ -3277,12 +3393,12 @@ Lloh395:
 	brk	#0xc471
 Ltmp15:
 	b	_objc_storeStrong
+	.loh AdrpLdr	Lloh404, Lloh405
+	.loh AdrpLdr	Lloh402, Lloh403
+	.loh AdrpLdr	Lloh400, Lloh401
+	.loh AdrpLdr	Lloh398, Lloh399
+	.loh AdrpLdr	Lloh396, Lloh397
 	.loh AdrpLdr	Lloh394, Lloh395
-	.loh AdrpLdr	Lloh392, Lloh393
-	.loh AdrpLdr	Lloh390, Lloh391
-	.loh AdrpLdr	Lloh388, Lloh389
-	.loh AdrpLdr	Lloh386, Lloh387
-	.loh AdrpLdr	Lloh384, Lloh385
 	.cfi_endproc
                                         ; -- End function
 	.section	__DATA,__rl_clsrefs,regular,no_dead_strip
@@ -3830,7 +3946,7 @@ _OBJC_SELECTOR_REFERENCES_.95:
 
 	.section	__TEXT,__objc_methname,cstring_literals
 l_OBJC_METH_VAR_NAME_.96:               ; @OBJC_METH_VAR_NAME_.96
-	.asciz	"mw_rowWidth"
+	.asciz	"superview"
 
 	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
 	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.97
@@ -3839,7 +3955,7 @@ _OBJC_SELECTOR_REFERENCES_.97:
 
 	.section	__TEXT,__objc_methname,cstring_literals
 l_OBJC_METH_VAR_NAME_.98:               ; @OBJC_METH_VAR_NAME_.98
-	.asciz	"animateWithDuration:delay:usingSpringWithDamping:initialSpringVelocity:options:animations:completion:"
+	.asciz	"mw_hitRegion"
 
 	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
 	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.99
@@ -3848,7 +3964,7 @@ _OBJC_SELECTOR_REFERENCES_.99:
 
 	.section	__TEXT,__objc_methname,cstring_literals
 l_OBJC_METH_VAR_NAME_.100:              ; @OBJC_METH_VAR_NAME_.100
-	.asciz	"hoveredIndex"
+	.asciz	"animateWithDuration:delay:usingSpringWithDamping:initialSpringVelocity:options:animations:completion:"
 
 	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
 	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.101
@@ -3857,7 +3973,7 @@ _OBJC_SELECTOR_REFERENCES_.101:
 
 	.section	__TEXT,__objc_methname,cstring_literals
 l_OBJC_METH_VAR_NAME_.102:              ; @OBJC_METH_VAR_NAME_.102
-	.asciz	"bubbleGlass"
+	.asciz	"hoveredIndex"
 
 	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
 	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.103
@@ -3866,7 +3982,7 @@ _OBJC_SELECTOR_REFERENCES_.103:
 
 	.section	__TEXT,__objc_methname,cstring_literals
 l_OBJC_METH_VAR_NAME_.104:              ; @OBJC_METH_VAR_NAME_.104
-	.asciz	"alpha"
+	.asciz	"bubbleGlass"
 
 	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
 	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.105
@@ -3875,15 +3991,24 @@ _OBJC_SELECTOR_REFERENCES_.105:
 
 	.section	__TEXT,__objc_methname,cstring_literals
 l_OBJC_METH_VAR_NAME_.106:              ; @OBJC_METH_VAR_NAME_.106
-	.asciz	"bubbleColor"
+	.asciz	"alpha"
 
 	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
 	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.107
 _OBJC_SELECTOR_REFERENCES_.107:
 	.quad	l_OBJC_METH_VAR_NAME_.106
 
+	.section	__TEXT,__objc_methname,cstring_literals
+l_OBJC_METH_VAR_NAME_.108:              ; @OBJC_METH_VAR_NAME_.108
+	.asciz	"bubbleColor"
+
+	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
+	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.109
+_OBJC_SELECTOR_REFERENCES_.109:
+	.quad	l_OBJC_METH_VAR_NAME_.108
+
 	.section	__TEXT,__cstring,cstring_literals
-l_.str.108:                             ; @.str.108
+l_.str.110:                             ; @.str.110
 	.asciz	"v8@?0"
 
 	.private_extern	"___block_descriptor_40_e8_32s_e5_v8?0l" ; @"__block_descriptor_40_e8_32s_e5_v8\01?0l"
@@ -3896,17 +4021,17 @@ l_.str.108:                             ; @.str.108
 	.quad	40                              ; 0x28
 	.quad	___copy_helper_block_e8_32s@AUTH(ia,0,addr)
 	.quad	___destroy_helper_block_e8_32s@AUTH(ia,0,addr)
-	.quad	l_.str.108
+	.quad	l_.str.110
 	.quad	256                             ; 0x100
 
 	.section	__TEXT,__objc_methname,cstring_literals
-l_OBJC_METH_VAR_NAME_.109:              ; @OBJC_METH_VAR_NAME_.109
+l_OBJC_METH_VAR_NAME_.111:              ; @OBJC_METH_VAR_NAME_.111
 	.asciz	"mw_springAnimate:completion:"
 
 	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
-	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.110
-_OBJC_SELECTOR_REFERENCES_.110:
-	.quad	l_OBJC_METH_VAR_NAME_.109
+	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.112
+_OBJC_SELECTOR_REFERENCES_.112:
+	.quad	l_OBJC_METH_VAR_NAME_.111
 
 	.private_extern	"___block_descriptor_56_e8_32s_e5_v8?0l" ; @"__block_descriptor_56_e8_32s_e5_v8\01?0l"
 	.section	__DATA,__const
@@ -3918,11 +4043,11 @@ _OBJC_SELECTOR_REFERENCES_.110:
 	.quad	56                              ; 0x38
 	.quad	___copy_helper_block_e8_32s@AUTH(ia,0,addr)
 	.quad	___destroy_helper_block_e8_32s@AUTH(ia,0,addr)
-	.quad	l_.str.108
+	.quad	l_.str.110
 	.quad	256                             ; 0x100
 
 	.section	__TEXT,__cstring,cstring_literals
-l_.str.114:                             ; @.str.114
+l_.str.116:                             ; @.str.116
 	.asciz	"v12@?0B8"
 
 	.private_extern	"___block_descriptor_40_e8_32w_e8_v12?0B8l" ; @"__block_descriptor_40_e8_32w_e8_v12\01?0B8l"
@@ -3935,21 +4060,12 @@ l_.str.114:                             ; @.str.114
 	.quad	40                              ; 0x28
 	.quad	___copy_helper_block_e8_32w@AUTH(ia,0,addr)
 	.quad	___destroy_helper_block_e8_32w@AUTH(ia,0,addr)
-	.quad	l_.str.114
+	.quad	l_.str.116
 	.quad	1                               ; 0x1
 
 	.section	__TEXT,__objc_methname,cstring_literals
-l_OBJC_METH_VAR_NAME_.115:              ; @OBJC_METH_VAR_NAME_.115
-	.asciz	"hideBubbleAnimated:"
-
-	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
-	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.116
-_OBJC_SELECTOR_REFERENCES_.116:
-	.quad	l_OBJC_METH_VAR_NAME_.115
-
-	.section	__TEXT,__objc_methname,cstring_literals
 l_OBJC_METH_VAR_NAME_.117:              ; @OBJC_METH_VAR_NAME_.117
-	.asciz	"locationInView:"
+	.asciz	"hideBubbleAnimated:"
 
 	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
 	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.118
@@ -3958,7 +4074,7 @@ _OBJC_SELECTOR_REFERENCES_.118:
 
 	.section	__TEXT,__objc_methname,cstring_literals
 l_OBJC_METH_VAR_NAME_.119:              ; @OBJC_METH_VAR_NAME_.119
-	.asciz	"hitIndexAtPoint:"
+	.asciz	"locationInView:"
 
 	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
 	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.120
@@ -3967,7 +4083,7 @@ _OBJC_SELECTOR_REFERENCES_.120:
 
 	.section	__TEXT,__objc_methname,cstring_literals
 l_OBJC_METH_VAR_NAME_.121:              ; @OBJC_METH_VAR_NAME_.121
-	.asciz	"showBubbleAtIndex:"
+	.asciz	"hitIndexAtPoint:"
 
 	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
 	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.122
@@ -3976,7 +4092,7 @@ _OBJC_SELECTOR_REFERENCES_.122:
 
 	.section	__TEXT,__objc_methname,cstring_literals
 l_OBJC_METH_VAR_NAME_.123:              ; @OBJC_METH_VAR_NAME_.123
-	.asciz	"buttons"
+	.asciz	"showBubbleAtIndex:"
 
 	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
 	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.124
@@ -3985,7 +4101,7 @@ _OBJC_SELECTOR_REFERENCES_.124:
 
 	.section	__TEXT,__objc_methname,cstring_literals
 l_OBJC_METH_VAR_NAME_.125:              ; @OBJC_METH_VAR_NAME_.125
-	.asciz	"sendActionsForControlEvents:"
+	.asciz	"buttons"
 
 	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
 	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.126
@@ -3994,7 +4110,7 @@ _OBJC_SELECTOR_REFERENCES_.126:
 
 	.section	__TEXT,__objc_methname,cstring_literals
 l_OBJC_METH_VAR_NAME_.127:              ; @OBJC_METH_VAR_NAME_.127
-	.asciz	"layoutSubviews"
+	.asciz	"sendActionsForControlEvents:"
 
 	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
 	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.128
@@ -4003,7 +4119,7 @@ _OBJC_SELECTOR_REFERENCES_.128:
 
 	.section	__TEXT,__objc_methname,cstring_literals
 l_OBJC_METH_VAR_NAME_.129:              ; @OBJC_METH_VAR_NAME_.129
-	.asciz	"glassContainer"
+	.asciz	"layoutSubviews"
 
 	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
 	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.130
@@ -4012,7 +4128,7 @@ _OBJC_SELECTOR_REFERENCES_.130:
 
 	.section	__TEXT,__objc_methname,cstring_literals
 l_OBJC_METH_VAR_NAME_.131:              ; @OBJC_METH_VAR_NAME_.131
-	.asciz	"dotGlasses"
+	.asciz	"glassContainer"
 
 	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
 	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.132
@@ -4021,7 +4137,7 @@ _OBJC_SELECTOR_REFERENCES_.132:
 
 	.section	__TEXT,__objc_methname,cstring_literals
 l_OBJC_METH_VAR_NAME_.133:              ; @OBJC_METH_VAR_NAME_.133
-	.asciz	"superview"
+	.asciz	"dotGlasses"
 
 	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
 	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.134
@@ -4104,180 +4220,190 @@ _OBJC_METACLASS_$_MWTrafficLightsView:
 l_OBJC_LAYOUT_BITMAP_:                  ; @OBJC_LAYOUT_BITMAP_
 	.asciz	"\006"
 
+	.section	__TEXT,__objc_methname,cstring_literals
+l_OBJC_METH_VAR_NAME_.137:              ; @OBJC_METH_VAR_NAME_.137
+	.asciz	"mw_rowWidth"
+
 	.section	__TEXT,__objc_methtype,cstring_literals
-l_OBJC_METH_VAR_TYPE_.137:              ; @OBJC_METH_VAR_TYPE_.137
+l_OBJC_METH_VAR_TYPE_.138:              ; @OBJC_METH_VAR_TYPE_.138
 	.asciz	"d16@0:8"
 
-l_OBJC_METH_VAR_TYPE_.138:              ; @OBJC_METH_VAR_TYPE_.138
+l_OBJC_METH_VAR_TYPE_.139:              ; @OBJC_METH_VAR_TYPE_.139
 	.asciz	"d24@0:8q16"
 
 	.section	__TEXT,__objc_methname,cstring_literals
-l_OBJC_METH_VAR_NAME_.139:              ; @OBJC_METH_VAR_NAME_.139
+l_OBJC_METH_VAR_NAME_.140:              ; @OBJC_METH_VAR_NAME_.140
 	.asciz	"initWithTarget:colors:actionNames:"
 
 	.section	__TEXT,__objc_methtype,cstring_literals
-l_OBJC_METH_VAR_TYPE_.140:              ; @OBJC_METH_VAR_TYPE_.140
+l_OBJC_METH_VAR_TYPE_.141:              ; @OBJC_METH_VAR_TYPE_.141
 	.asciz	"@40@0:8@16@24@32"
 
+l_OBJC_METH_VAR_TYPE_.142:              ; @OBJC_METH_VAR_TYPE_.142
+	.asciz	"{CGRect={CGPoint=dd}{CGSize=dd}}16@0:8"
+
 	.section	__TEXT,__objc_methname,cstring_literals
-l_OBJC_METH_VAR_NAME_.141:              ; @OBJC_METH_VAR_NAME_.141
+l_OBJC_METH_VAR_NAME_.143:              ; @OBJC_METH_VAR_NAME_.143
 	.asciz	"pointInside:withEvent:"
 
 	.section	__TEXT,__objc_methtype,cstring_literals
-l_OBJC_METH_VAR_TYPE_.142:              ; @OBJC_METH_VAR_TYPE_.142
+l_OBJC_METH_VAR_TYPE_.144:              ; @OBJC_METH_VAR_TYPE_.144
 	.asciz	"B40@0:8{CGPoint=dd}16@32"
 
-l_OBJC_METH_VAR_TYPE_.143:              ; @OBJC_METH_VAR_TYPE_.143
+l_OBJC_METH_VAR_TYPE_.145:              ; @OBJC_METH_VAR_TYPE_.145
 	.asciz	"q32@0:8{CGPoint=dd}16"
 
-l_OBJC_METH_VAR_TYPE_.144:              ; @OBJC_METH_VAR_TYPE_.144
+l_OBJC_METH_VAR_TYPE_.146:              ; @OBJC_METH_VAR_TYPE_.146
 	.asciz	"v32@0:8@?16@?24"
 
-l_OBJC_METH_VAR_TYPE_.145:              ; @OBJC_METH_VAR_TYPE_.145
+l_OBJC_METH_VAR_TYPE_.147:              ; @OBJC_METH_VAR_TYPE_.147
 	.asciz	"v24@0:8q16"
 
-l_OBJC_METH_VAR_TYPE_.146:              ; @OBJC_METH_VAR_TYPE_.146
+l_OBJC_METH_VAR_TYPE_.148:              ; @OBJC_METH_VAR_TYPE_.148
 	.asciz	"v20@0:8B16"
 
 	.section	__TEXT,__objc_methname,cstring_literals
-l_OBJC_METH_VAR_NAME_.147:              ; @OBJC_METH_VAR_NAME_.147
+l_OBJC_METH_VAR_NAME_.149:              ; @OBJC_METH_VAR_NAME_.149
 	.asciz	"resetPressedState"
 
 	.section	__TEXT,__objc_methtype,cstring_literals
-l_OBJC_METH_VAR_TYPE_.148:              ; @OBJC_METH_VAR_TYPE_.148
+l_OBJC_METH_VAR_TYPE_.150:              ; @OBJC_METH_VAR_TYPE_.150
 	.asciz	"v16@0:8"
 
-l_OBJC_METH_VAR_TYPE_.149:              ; @OBJC_METH_VAR_TYPE_.149
+l_OBJC_METH_VAR_TYPE_.151:              ; @OBJC_METH_VAR_TYPE_.151
 	.asciz	"v24@0:8@16"
 
-l_OBJC_METH_VAR_TYPE_.150:              ; @OBJC_METH_VAR_TYPE_.150
+l_OBJC_METH_VAR_TYPE_.152:              ; @OBJC_METH_VAR_TYPE_.152
 	.asciz	"@16@0:8"
 
-l_OBJC_METH_VAR_TYPE_.151:              ; @OBJC_METH_VAR_TYPE_.151
+l_OBJC_METH_VAR_TYPE_.153:              ; @OBJC_METH_VAR_TYPE_.153
 	.asciz	"q16@0:8"
 
 	.section	__TEXT,__objc_methname,cstring_literals
-l_OBJC_METH_VAR_NAME_.152:              ; @OBJC_METH_VAR_NAME_.152
+l_OBJC_METH_VAR_NAME_.154:              ; @OBJC_METH_VAR_NAME_.154
 	.asciz	".cxx_destruct"
 
 	.section	__DATA,__objc_const
 	.p2align	3, 0x0                          ; @"_OBJC_$_INSTANCE_METHODS_MWTrafficLightsView"
 __OBJC_$_INSTANCE_METHODS_MWTrafficLightsView:
 	.long	24                              ; 0x18
-	.long	26                              ; 0x1a
-	.quad	l_OBJC_METH_VAR_NAME_.96
-	.quad	l_OBJC_METH_VAR_TYPE_.137
+	.long	27                              ; 0x1b
+	.quad	l_OBJC_METH_VAR_NAME_.137
+	.quad	l_OBJC_METH_VAR_TYPE_.138
 	.quad	"-[MWTrafficLightsView mw_rowWidth]"@AUTH(ia,0,addr)
 	.quad	l_OBJC_METH_VAR_NAME_.47
-	.quad	l_OBJC_METH_VAR_TYPE_.138
+	.quad	l_OBJC_METH_VAR_TYPE_.139
 	.quad	"-[MWTrafficLightsView mw_dotCenterXAtIndex:]"@AUTH(ia,0,addr)
-	.quad	l_OBJC_METH_VAR_NAME_.139
-	.quad	l_OBJC_METH_VAR_TYPE_.140
+	.quad	l_OBJC_METH_VAR_NAME_.140
+	.quad	l_OBJC_METH_VAR_TYPE_.141
 	.quad	"-[MWTrafficLightsView initWithTarget:colors:actionNames:]"@AUTH(ia,0,addr)
-	.quad	l_OBJC_METH_VAR_NAME_.141
+	.quad	l_OBJC_METH_VAR_NAME_.98
 	.quad	l_OBJC_METH_VAR_TYPE_.142
-	.quad	"-[MWTrafficLightsView pointInside:withEvent:]"@AUTH(ia,0,addr)
-	.quad	l_OBJC_METH_VAR_NAME_.119
-	.quad	l_OBJC_METH_VAR_TYPE_.143
-	.quad	"-[MWTrafficLightsView hitIndexAtPoint:]"@AUTH(ia,0,addr)
-	.quad	l_OBJC_METH_VAR_NAME_.109
+	.quad	"-[MWTrafficLightsView mw_hitRegion]"@AUTH(ia,0,addr)
+	.quad	l_OBJC_METH_VAR_NAME_.143
 	.quad	l_OBJC_METH_VAR_TYPE_.144
-	.quad	"-[MWTrafficLightsView mw_springAnimate:completion:]"@AUTH(ia,0,addr)
+	.quad	"-[MWTrafficLightsView pointInside:withEvent:]"@AUTH(ia,0,addr)
 	.quad	l_OBJC_METH_VAR_NAME_.121
 	.quad	l_OBJC_METH_VAR_TYPE_.145
-	.quad	"-[MWTrafficLightsView showBubbleAtIndex:]"@AUTH(ia,0,addr)
-	.quad	l_OBJC_METH_VAR_NAME_.115
+	.quad	"-[MWTrafficLightsView hitIndexAtPoint:]"@AUTH(ia,0,addr)
+	.quad	l_OBJC_METH_VAR_NAME_.111
 	.quad	l_OBJC_METH_VAR_TYPE_.146
-	.quad	"-[MWTrafficLightsView hideBubbleAnimated:]"@AUTH(ia,0,addr)
-	.quad	l_OBJC_METH_VAR_NAME_.147
+	.quad	"-[MWTrafficLightsView mw_springAnimate:completion:]"@AUTH(ia,0,addr)
+	.quad	l_OBJC_METH_VAR_NAME_.123
+	.quad	l_OBJC_METH_VAR_TYPE_.147
+	.quad	"-[MWTrafficLightsView showBubbleAtIndex:]"@AUTH(ia,0,addr)
+	.quad	l_OBJC_METH_VAR_NAME_.117
 	.quad	l_OBJC_METH_VAR_TYPE_.148
+	.quad	"-[MWTrafficLightsView hideBubbleAnimated:]"@AUTH(ia,0,addr)
+	.quad	l_OBJC_METH_VAR_NAME_.149
+	.quad	l_OBJC_METH_VAR_TYPE_.150
 	.quad	"-[MWTrafficLightsView resetPressedState]"@AUTH(ia,0,addr)
 	.quad	l_OBJC_METH_VAR_NAME_.84
-	.quad	l_OBJC_METH_VAR_TYPE_.149
+	.quad	l_OBJC_METH_VAR_TYPE_.151
 	.quad	"-[MWTrafficLightsView handlePressGesture:]"@AUTH(ia,0,addr)
-	.quad	l_OBJC_METH_VAR_NAME_.127
-	.quad	l_OBJC_METH_VAR_TYPE_.148
-	.quad	"-[MWTrafficLightsView layoutSubviews]"@AUTH(ia,0,addr)
-	.quad	l_OBJC_METH_VAR_NAME_.123
-	.quad	l_OBJC_METH_VAR_TYPE_.150
-	.quad	"-[MWTrafficLightsView buttons]"@AUTH(ia,0,addr)
-	.quad	l_OBJC_METH_VAR_NAME_.64
-	.quad	l_OBJC_METH_VAR_TYPE_.149
-	.quad	"-[MWTrafficLightsView setButtons:]"@AUTH(ia,0,addr)
-	.quad	l_OBJC_METH_VAR_NAME_.13
-	.quad	l_OBJC_METH_VAR_TYPE_.150
-	.quad	"-[MWTrafficLightsView dotColors]"@AUTH(ia,0,addr)
-	.quad	l_OBJC_METH_VAR_NAME_.32
-	.quad	l_OBJC_METH_VAR_TYPE_.149
-	.quad	"-[MWTrafficLightsView setDotColors:]"@AUTH(ia,0,addr)
 	.quad	l_OBJC_METH_VAR_NAME_.129
 	.quad	l_OBJC_METH_VAR_TYPE_.150
+	.quad	"-[MWTrafficLightsView layoutSubviews]"@AUTH(ia,0,addr)
+	.quad	l_OBJC_METH_VAR_NAME_.125
+	.quad	l_OBJC_METH_VAR_TYPE_.152
+	.quad	"-[MWTrafficLightsView buttons]"@AUTH(ia,0,addr)
+	.quad	l_OBJC_METH_VAR_NAME_.64
+	.quad	l_OBJC_METH_VAR_TYPE_.151
+	.quad	"-[MWTrafficLightsView setButtons:]"@AUTH(ia,0,addr)
+	.quad	l_OBJC_METH_VAR_NAME_.13
+	.quad	l_OBJC_METH_VAR_TYPE_.152
+	.quad	"-[MWTrafficLightsView dotColors]"@AUTH(ia,0,addr)
+	.quad	l_OBJC_METH_VAR_NAME_.32
+	.quad	l_OBJC_METH_VAR_TYPE_.151
+	.quad	"-[MWTrafficLightsView setDotColors:]"@AUTH(ia,0,addr)
+	.quad	l_OBJC_METH_VAR_NAME_.131
+	.quad	l_OBJC_METH_VAR_TYPE_.152
 	.quad	"-[MWTrafficLightsView glassContainer]"@AUTH(ia,0,addr)
 	.quad	l_OBJC_METH_VAR_NAME_.40
-	.quad	l_OBJC_METH_VAR_TYPE_.149
+	.quad	l_OBJC_METH_VAR_TYPE_.151
 	.quad	"-[MWTrafficLightsView setGlassContainer:]"@AUTH(ia,0,addr)
-	.quad	l_OBJC_METH_VAR_NAME_.102
-	.quad	l_OBJC_METH_VAR_TYPE_.150
+	.quad	l_OBJC_METH_VAR_NAME_.104
+	.quad	l_OBJC_METH_VAR_TYPE_.152
 	.quad	"-[MWTrafficLightsView bubbleGlass]"@AUTH(ia,0,addr)
 	.quad	l_OBJC_METH_VAR_NAME_.76
-	.quad	l_OBJC_METH_VAR_TYPE_.149
+	.quad	l_OBJC_METH_VAR_TYPE_.151
 	.quad	"-[MWTrafficLightsView setBubbleGlass:]"@AUTH(ia,0,addr)
-	.quad	l_OBJC_METH_VAR_NAME_.106
-	.quad	l_OBJC_METH_VAR_TYPE_.150
+	.quad	l_OBJC_METH_VAR_NAME_.108
+	.quad	l_OBJC_METH_VAR_TYPE_.152
 	.quad	"-[MWTrafficLightsView bubbleColor]"@AUTH(ia,0,addr)
 	.quad	l_OBJC_METH_VAR_NAME_.81
-	.quad	l_OBJC_METH_VAR_TYPE_.149
+	.quad	l_OBJC_METH_VAR_TYPE_.151
 	.quad	"-[MWTrafficLightsView setBubbleColor:]"@AUTH(ia,0,addr)
-	.quad	l_OBJC_METH_VAR_NAME_.131
-	.quad	l_OBJC_METH_VAR_TYPE_.150
+	.quad	l_OBJC_METH_VAR_NAME_.133
+	.quad	l_OBJC_METH_VAR_TYPE_.152
 	.quad	"-[MWTrafficLightsView dotGlasses]"@AUTH(ia,0,addr)
 	.quad	l_OBJC_METH_VAR_NAME_.66
-	.quad	l_OBJC_METH_VAR_TYPE_.149
-	.quad	"-[MWTrafficLightsView setDotGlasses:]"@AUTH(ia,0,addr)
-	.quad	l_OBJC_METH_VAR_NAME_.100
 	.quad	l_OBJC_METH_VAR_TYPE_.151
+	.quad	"-[MWTrafficLightsView setDotGlasses:]"@AUTH(ia,0,addr)
+	.quad	l_OBJC_METH_VAR_NAME_.102
+	.quad	l_OBJC_METH_VAR_TYPE_.153
 	.quad	"-[MWTrafficLightsView hoveredIndex]"@AUTH(ia,0,addr)
 	.quad	l_OBJC_METH_VAR_NAME_.30
-	.quad	l_OBJC_METH_VAR_TYPE_.145
+	.quad	l_OBJC_METH_VAR_TYPE_.147
 	.quad	"-[MWTrafficLightsView setHoveredIndex:]"@AUTH(ia,0,addr)
-	.quad	l_OBJC_METH_VAR_NAME_.152
-	.quad	l_OBJC_METH_VAR_TYPE_.148
+	.quad	l_OBJC_METH_VAR_NAME_.154
+	.quad	l_OBJC_METH_VAR_TYPE_.150
 	.quad	"-[MWTrafficLightsView .cxx_destruct]"@AUTH(ia,0,addr)
 
 	.section	__TEXT,__objc_methname,cstring_literals
-l_OBJC_METH_VAR_NAME_.153:              ; @OBJC_METH_VAR_NAME_.153
+l_OBJC_METH_VAR_NAME_.155:              ; @OBJC_METH_VAR_NAME_.155
 	.asciz	"_buttons"
 
 	.section	__TEXT,__objc_methtype,cstring_literals
-l_OBJC_METH_VAR_TYPE_.154:              ; @OBJC_METH_VAR_TYPE_.154
+l_OBJC_METH_VAR_TYPE_.156:              ; @OBJC_METH_VAR_TYPE_.156
 	.asciz	"@\"NSArray\""
 
 	.section	__TEXT,__objc_methname,cstring_literals
-l_OBJC_METH_VAR_NAME_.155:              ; @OBJC_METH_VAR_NAME_.155
+l_OBJC_METH_VAR_NAME_.157:              ; @OBJC_METH_VAR_NAME_.157
 	.asciz	"_dotColors"
 
-l_OBJC_METH_VAR_NAME_.156:              ; @OBJC_METH_VAR_NAME_.156
+l_OBJC_METH_VAR_NAME_.158:              ; @OBJC_METH_VAR_NAME_.158
 	.asciz	"_glassContainer"
 
 	.section	__TEXT,__objc_methtype,cstring_literals
-l_OBJC_METH_VAR_TYPE_.157:              ; @OBJC_METH_VAR_TYPE_.157
+l_OBJC_METH_VAR_TYPE_.159:              ; @OBJC_METH_VAR_TYPE_.159
 	.asciz	"@\"UIView\""
 
 	.section	__TEXT,__objc_methname,cstring_literals
-l_OBJC_METH_VAR_NAME_.158:              ; @OBJC_METH_VAR_NAME_.158
+l_OBJC_METH_VAR_NAME_.160:              ; @OBJC_METH_VAR_NAME_.160
 	.asciz	"_bubbleGlass"
 
-l_OBJC_METH_VAR_NAME_.159:              ; @OBJC_METH_VAR_NAME_.159
+l_OBJC_METH_VAR_NAME_.161:              ; @OBJC_METH_VAR_NAME_.161
 	.asciz	"_bubbleColor"
 
-l_OBJC_METH_VAR_NAME_.160:              ; @OBJC_METH_VAR_NAME_.160
+l_OBJC_METH_VAR_NAME_.162:              ; @OBJC_METH_VAR_NAME_.162
 	.asciz	"_dotGlasses"
 
-l_OBJC_METH_VAR_NAME_.161:              ; @OBJC_METH_VAR_NAME_.161
+l_OBJC_METH_VAR_NAME_.163:              ; @OBJC_METH_VAR_NAME_.163
 	.asciz	"_hoveredIndex"
 
 	.section	__TEXT,__objc_methtype,cstring_literals
-l_OBJC_METH_VAR_TYPE_.162:              ; @OBJC_METH_VAR_TYPE_.162
+l_OBJC_METH_VAR_TYPE_.164:              ; @OBJC_METH_VAR_TYPE_.164
 	.asciz	"q"
 
 	.section	__DATA,__objc_const
@@ -4286,38 +4412,38 @@ __OBJC_$_INSTANCE_VARIABLES_MWTrafficLightsView:
 	.long	32                              ; 0x20
 	.long	7                               ; 0x7
 	.quad	_OBJC_IVAR_$_MWTrafficLightsView._buttons
-	.quad	l_OBJC_METH_VAR_NAME_.153
-	.quad	l_OBJC_METH_VAR_TYPE_.154
+	.quad	l_OBJC_METH_VAR_NAME_.155
+	.quad	l_OBJC_METH_VAR_TYPE_.156
 	.long	3                               ; 0x3
 	.long	8                               ; 0x8
 	.quad	_OBJC_IVAR_$_MWTrafficLightsView._dotColors
-	.quad	l_OBJC_METH_VAR_NAME_.155
-	.quad	l_OBJC_METH_VAR_TYPE_.154
+	.quad	l_OBJC_METH_VAR_NAME_.157
+	.quad	l_OBJC_METH_VAR_TYPE_.156
 	.long	3                               ; 0x3
 	.long	8                               ; 0x8
 	.quad	_OBJC_IVAR_$_MWTrafficLightsView._glassContainer
-	.quad	l_OBJC_METH_VAR_NAME_.156
-	.quad	l_OBJC_METH_VAR_TYPE_.157
+	.quad	l_OBJC_METH_VAR_NAME_.158
+	.quad	l_OBJC_METH_VAR_TYPE_.159
 	.long	3                               ; 0x3
 	.long	8                               ; 0x8
 	.quad	_OBJC_IVAR_$_MWTrafficLightsView._bubbleGlass
-	.quad	l_OBJC_METH_VAR_NAME_.158
-	.quad	l_OBJC_METH_VAR_TYPE_.157
+	.quad	l_OBJC_METH_VAR_NAME_.160
+	.quad	l_OBJC_METH_VAR_TYPE_.159
 	.long	3                               ; 0x3
 	.long	8                               ; 0x8
 	.quad	_OBJC_IVAR_$_MWTrafficLightsView._bubbleColor
-	.quad	l_OBJC_METH_VAR_NAME_.159
-	.quad	l_OBJC_METH_VAR_TYPE_.157
+	.quad	l_OBJC_METH_VAR_NAME_.161
+	.quad	l_OBJC_METH_VAR_TYPE_.159
 	.long	3                               ; 0x3
 	.long	8                               ; 0x8
 	.quad	_OBJC_IVAR_$_MWTrafficLightsView._dotGlasses
-	.quad	l_OBJC_METH_VAR_NAME_.160
-	.quad	l_OBJC_METH_VAR_TYPE_.154
+	.quad	l_OBJC_METH_VAR_NAME_.162
+	.quad	l_OBJC_METH_VAR_TYPE_.156
 	.long	3                               ; 0x3
 	.long	8                               ; 0x8
 	.quad	_OBJC_IVAR_$_MWTrafficLightsView._hoveredIndex
-	.quad	l_OBJC_METH_VAR_NAME_.161
-	.quad	l_OBJC_METH_VAR_TYPE_.162
+	.quad	l_OBJC_METH_VAR_NAME_.163
+	.quad	l_OBJC_METH_VAR_TYPE_.164
 	.long	3                               ; 0x3
 	.long	8                               ; 0x8
 
@@ -4325,43 +4451,43 @@ __OBJC_$_INSTANCE_VARIABLES_MWTrafficLightsView:
 l_OBJC_PROP_NAME_ATTR_:                 ; @OBJC_PROP_NAME_ATTR_
 	.asciz	"buttons"
 
-l_OBJC_PROP_NAME_ATTR_.163:             ; @OBJC_PROP_NAME_ATTR_.163
+l_OBJC_PROP_NAME_ATTR_.165:             ; @OBJC_PROP_NAME_ATTR_.165
 	.asciz	"T@\"NSArray\",&,N,V_buttons"
 
-l_OBJC_PROP_NAME_ATTR_.164:             ; @OBJC_PROP_NAME_ATTR_.164
+l_OBJC_PROP_NAME_ATTR_.166:             ; @OBJC_PROP_NAME_ATTR_.166
 	.asciz	"dotColors"
 
-l_OBJC_PROP_NAME_ATTR_.165:             ; @OBJC_PROP_NAME_ATTR_.165
+l_OBJC_PROP_NAME_ATTR_.167:             ; @OBJC_PROP_NAME_ATTR_.167
 	.asciz	"T@\"NSArray\",&,N,V_dotColors"
 
-l_OBJC_PROP_NAME_ATTR_.166:             ; @OBJC_PROP_NAME_ATTR_.166
+l_OBJC_PROP_NAME_ATTR_.168:             ; @OBJC_PROP_NAME_ATTR_.168
 	.asciz	"glassContainer"
 
-l_OBJC_PROP_NAME_ATTR_.167:             ; @OBJC_PROP_NAME_ATTR_.167
+l_OBJC_PROP_NAME_ATTR_.169:             ; @OBJC_PROP_NAME_ATTR_.169
 	.asciz	"T@\"UIView\",&,N,V_glassContainer"
 
-l_OBJC_PROP_NAME_ATTR_.168:             ; @OBJC_PROP_NAME_ATTR_.168
+l_OBJC_PROP_NAME_ATTR_.170:             ; @OBJC_PROP_NAME_ATTR_.170
 	.asciz	"bubbleGlass"
 
-l_OBJC_PROP_NAME_ATTR_.169:             ; @OBJC_PROP_NAME_ATTR_.169
+l_OBJC_PROP_NAME_ATTR_.171:             ; @OBJC_PROP_NAME_ATTR_.171
 	.asciz	"T@\"UIView\",&,N,V_bubbleGlass"
 
-l_OBJC_PROP_NAME_ATTR_.170:             ; @OBJC_PROP_NAME_ATTR_.170
+l_OBJC_PROP_NAME_ATTR_.172:             ; @OBJC_PROP_NAME_ATTR_.172
 	.asciz	"bubbleColor"
 
-l_OBJC_PROP_NAME_ATTR_.171:             ; @OBJC_PROP_NAME_ATTR_.171
+l_OBJC_PROP_NAME_ATTR_.173:             ; @OBJC_PROP_NAME_ATTR_.173
 	.asciz	"T@\"UIView\",&,N,V_bubbleColor"
 
-l_OBJC_PROP_NAME_ATTR_.172:             ; @OBJC_PROP_NAME_ATTR_.172
+l_OBJC_PROP_NAME_ATTR_.174:             ; @OBJC_PROP_NAME_ATTR_.174
 	.asciz	"dotGlasses"
 
-l_OBJC_PROP_NAME_ATTR_.173:             ; @OBJC_PROP_NAME_ATTR_.173
+l_OBJC_PROP_NAME_ATTR_.175:             ; @OBJC_PROP_NAME_ATTR_.175
 	.asciz	"T@\"NSArray\",&,N,V_dotGlasses"
 
-l_OBJC_PROP_NAME_ATTR_.174:             ; @OBJC_PROP_NAME_ATTR_.174
+l_OBJC_PROP_NAME_ATTR_.176:             ; @OBJC_PROP_NAME_ATTR_.176
 	.asciz	"hoveredIndex"
 
-l_OBJC_PROP_NAME_ATTR_.175:             ; @OBJC_PROP_NAME_ATTR_.175
+l_OBJC_PROP_NAME_ATTR_.177:             ; @OBJC_PROP_NAME_ATTR_.177
 	.asciz	"Tq,N,V_hoveredIndex"
 
 	.section	__DATA,__objc_const
@@ -4370,8 +4496,6 @@ __OBJC_$_PROP_LIST_MWTrafficLightsView:
 	.long	16                              ; 0x10
 	.long	7                               ; 0x7
 	.quad	l_OBJC_PROP_NAME_ATTR_
-	.quad	l_OBJC_PROP_NAME_ATTR_.163
-	.quad	l_OBJC_PROP_NAME_ATTR_.164
 	.quad	l_OBJC_PROP_NAME_ATTR_.165
 	.quad	l_OBJC_PROP_NAME_ATTR_.166
 	.quad	l_OBJC_PROP_NAME_ATTR_.167
@@ -4383,6 +4507,8 @@ __OBJC_$_PROP_LIST_MWTrafficLightsView:
 	.quad	l_OBJC_PROP_NAME_ATTR_.173
 	.quad	l_OBJC_PROP_NAME_ATTR_.174
 	.quad	l_OBJC_PROP_NAME_ATTR_.175
+	.quad	l_OBJC_PROP_NAME_ATTR_.176
+	.quad	l_OBJC_PROP_NAME_ATTR_.177
 
 	.p2align	3, 0x0                          ; @"_OBJC_CLASS_RO_$_MWTrafficLightsView"
 __OBJC_CLASS_RO_$_MWTrafficLightsView:
@@ -4399,153 +4525,153 @@ __OBJC_CLASS_RO_$_MWTrafficLightsView:
 	.quad	__OBJC_$_PROP_LIST_MWTrafficLightsView
 
 	.section	__TEXT,__cstring,cstring_literals
-l_.str.177:                             ; @.str.177
+l_.str.179:                             ; @.str.179
 	.asciz	"UIGlassContainerEffect"
 
 	.section	__DATA,__cfstring
-	.p2align	3, 0x0                          ; @_unnamed_cfstring_.178
-l__unnamed_cfstring_.178:
+	.p2align	3, 0x0                          ; @_unnamed_cfstring_.180
+l__unnamed_cfstring_.180:
 	.quad	___CFConstantStringClassReference@AUTH(da,27361,addr)
 	.long	1992                            ; 0x7c8
 	.space	4
-	.quad	l_.str.177
+	.quad	l_.str.179
 	.quad	22                              ; 0x16
 
 	.section	__TEXT,__cstring,cstring_literals
-l_.str.180:                             ; @.str.180
+l_.str.182:                             ; @.str.182
 	.asciz	"setSpacing:"
 
 	.section	__DATA,__cfstring
-	.p2align	3, 0x0                          ; @_unnamed_cfstring_.181
-l__unnamed_cfstring_.181:
+	.p2align	3, 0x0                          ; @_unnamed_cfstring_.183
+l__unnamed_cfstring_.183:
 	.quad	___CFConstantStringClassReference@AUTH(da,27361,addr)
 	.long	1992                            ; 0x7c8
 	.space	4
-	.quad	l_.str.180
+	.quad	l_.str.182
 	.quad	11                              ; 0xb
 
 	.section	__DATA,__rl_clsrefs,regular,no_dead_strip
-	.p2align	3, 0x0                          ; @"OBJC_CLASSLIST_REFERENCES_$_.182"
-_OBJC_CLASSLIST_REFERENCES_$_.182:
+	.p2align	3, 0x0                          ; @"OBJC_CLASSLIST_REFERENCES_$_.184"
+_OBJC_CLASSLIST_REFERENCES_$_.184:
 	.quad	_OBJC_CLASS_$_UIVisualEffectView
 
 	.section	__TEXT,__objc_methname,cstring_literals
-l_OBJC_METH_VAR_NAME_.183:              ; @OBJC_METH_VAR_NAME_.183
-	.asciz	"initWithEffect:"
-
-	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
-	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.184
-_OBJC_SELECTOR_REFERENCES_.184:
-	.quad	l_OBJC_METH_VAR_NAME_.183
-
-	.section	__TEXT,__objc_methname,cstring_literals
 l_OBJC_METH_VAR_NAME_.185:              ; @OBJC_METH_VAR_NAME_.185
-	.asciz	"contentView"
+	.asciz	"initWithEffect:"
 
 	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
 	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.186
 _OBJC_SELECTOR_REFERENCES_.186:
 	.quad	l_OBJC_METH_VAR_NAME_.185
 
+	.section	__TEXT,__objc_methname,cstring_literals
+l_OBJC_METH_VAR_NAME_.187:              ; @OBJC_METH_VAR_NAME_.187
+	.asciz	"contentView"
+
+	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
+	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.188
+_OBJC_SELECTOR_REFERENCES_.188:
+	.quad	l_OBJC_METH_VAR_NAME_.187
+
 	.section	__DATA,__rl_clsrefs,regular,no_dead_strip
-	.p2align	3, 0x0                          ; @"OBJC_CLASSLIST_REFERENCES_$_.187"
-_OBJC_CLASSLIST_REFERENCES_$_.187:
+	.p2align	3, 0x0                          ; @"OBJC_CLASSLIST_REFERENCES_$_.189"
+_OBJC_CLASSLIST_REFERENCES_$_.189:
 	.quad	_OBJC_CLASS_$_UIBlurEffect
 
 	.section	__TEXT,__objc_methname,cstring_literals
-l_OBJC_METH_VAR_NAME_.188:              ; @OBJC_METH_VAR_NAME_.188
-	.asciz	"effectWithStyle:"
-
-	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
-	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.189
-_OBJC_SELECTOR_REFERENCES_.189:
-	.quad	l_OBJC_METH_VAR_NAME_.188
-
-	.section	__TEXT,__objc_methname,cstring_literals
 l_OBJC_METH_VAR_NAME_.190:              ; @OBJC_METH_VAR_NAME_.190
-	.asciz	"colorWithWhite:alpha:"
+	.asciz	"effectWithStyle:"
 
 	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
 	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.191
 _OBJC_SELECTOR_REFERENCES_.191:
 	.quad	l_OBJC_METH_VAR_NAME_.190
 
+	.section	__TEXT,__objc_methname,cstring_literals
+l_OBJC_METH_VAR_NAME_.192:              ; @OBJC_METH_VAR_NAME_.192
+	.asciz	"colorWithWhite:alpha:"
+
+	.section	__DATA,__objc_selrefs,literal_pointers,no_dead_strip
+	.p2align	3, 0x0                          ; @OBJC_SELECTOR_REFERENCES_.193
+_OBJC_SELECTOR_REFERENCES_.193:
+	.quad	l_OBJC_METH_VAR_NAME_.192
+
 	.section	__TEXT,__cstring,cstring_literals
-l_.str.193:                             ; @.str.193
+l_.str.195:                             ; @.str.195
 	.asciz	"UIGlassEffect"
 
 	.section	__DATA,__cfstring
-	.p2align	3, 0x0                          ; @_unnamed_cfstring_.194
-l__unnamed_cfstring_.194:
+	.p2align	3, 0x0                          ; @_unnamed_cfstring_.196
+l__unnamed_cfstring_.196:
 	.quad	___CFConstantStringClassReference@AUTH(da,27361,addr)
 	.long	1992                            ; 0x7c8
 	.space	4
-	.quad	l_.str.193
+	.quad	l_.str.195
 	.quad	13                              ; 0xd
 
 	.section	__TEXT,__cstring,cstring_literals
-l_.str.196:                             ; @.str.196
+l_.str.198:                             ; @.str.198
 	.asciz	"effectWithStyle:"
 
 	.section	__DATA,__cfstring
-	.p2align	3, 0x0                          ; @_unnamed_cfstring_.197
-l__unnamed_cfstring_.197:
+	.p2align	3, 0x0                          ; @_unnamed_cfstring_.199
+l__unnamed_cfstring_.199:
 	.quad	___CFConstantStringClassReference@AUTH(da,27361,addr)
 	.long	1992                            ; 0x7c8
 	.space	4
-	.quad	l_.str.196
+	.quad	l_.str.198
 	.quad	16                              ; 0x10
 
 	.section	__TEXT,__cstring,cstring_literals
-l_.str.199:                             ; @.str.199
+l_.str.201:                             ; @.str.201
 	.asciz	"setInteractive:"
 
 	.section	__DATA,__cfstring
-	.p2align	3, 0x0                          ; @_unnamed_cfstring_.200
-l__unnamed_cfstring_.200:
+	.p2align	3, 0x0                          ; @_unnamed_cfstring_.202
+l__unnamed_cfstring_.202:
 	.quad	___CFConstantStringClassReference@AUTH(da,27361,addr)
 	.long	1992                            ; 0x7c8
 	.space	4
-	.quad	l_.str.199
+	.quad	l_.str.201
 	.quad	15                              ; 0xf
 
 	.section	__TEXT,__cstring,cstring_literals
-l_.str.202:                             ; @.str.202
+l_.str.204:                             ; @.str.204
 	.asciz	"UICornerConfiguration"
 
 	.section	__DATA,__cfstring
-	.p2align	3, 0x0                          ; @_unnamed_cfstring_.203
-l__unnamed_cfstring_.203:
+	.p2align	3, 0x0                          ; @_unnamed_cfstring_.205
+l__unnamed_cfstring_.205:
 	.quad	___CFConstantStringClassReference@AUTH(da,27361,addr)
 	.long	1992                            ; 0x7c8
 	.space	4
-	.quad	l_.str.202
+	.quad	l_.str.204
 	.quad	21                              ; 0x15
 
 	.section	__TEXT,__cstring,cstring_literals
-l_.str.205:                             ; @.str.205
+l_.str.207:                             ; @.str.207
 	.asciz	"capsuleConfiguration"
 
 	.section	__DATA,__cfstring
-	.p2align	3, 0x0                          ; @_unnamed_cfstring_.206
-l__unnamed_cfstring_.206:
+	.p2align	3, 0x0                          ; @_unnamed_cfstring_.208
+l__unnamed_cfstring_.208:
 	.quad	___CFConstantStringClassReference@AUTH(da,27361,addr)
 	.long	1992                            ; 0x7c8
 	.space	4
-	.quad	l_.str.205
+	.quad	l_.str.207
 	.quad	20                              ; 0x14
 
 	.section	__TEXT,__cstring,cstring_literals
-l_.str.208:                             ; @.str.208
+l_.str.210:                             ; @.str.210
 	.asciz	"setCornerConfiguration:"
 
 	.section	__DATA,__cfstring
-	.p2align	3, 0x0                          ; @_unnamed_cfstring_.209
-l__unnamed_cfstring_.209:
+	.p2align	3, 0x0                          ; @_unnamed_cfstring_.211
+l__unnamed_cfstring_.211:
 	.quad	___CFConstantStringClassReference@AUTH(da,27361,addr)
 	.long	1992                            ; 0x7c8
 	.space	4
-	.quad	l_.str.208
+	.quad	l_.str.210
 	.quad	23                              ; 0x17
 
 	.section	__DATA,__objc_classlist,regular,no_dead_strip

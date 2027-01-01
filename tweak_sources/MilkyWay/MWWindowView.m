@@ -11,6 +11,7 @@
 
 // Resize mode (purple traffic light, only when "Resize app layout instead of scaling" is on).
 static const CGFloat kMWResizeBorderMargin = 24.0;
+static const CGFloat kMWResizeCornerArm = 44.0;
 static const CGFloat kMWMinimumWindowWidth = 140.0;
 enum {
     MWResizeEdgeLeft   = 1 << 0,
@@ -3279,8 +3280,79 @@ static void mw_start_diag_timer(void) {
     return [super pointInside:point withEvent:event];
 }
 
+- (NSInteger)mw_resizeHandleMaskForPoint:(CGPoint)point {
+    CGFloat W = self.bounds.size.width;
+    CGFloat H = self.bounds.size.height;
+    const CGFloat t = kMWResizeBorderMargin;
+    const CGFloat arm = MIN(kMWResizeCornerArm, MIN(W / 2.0, H / 2.0));
+    if (point.x < -t || point.x > W + t || point.y < -t || point.y > H + t) return 0;
+    if (point.x >= 0.0 && point.x <= W && point.y >= 0.0 && point.y <= H) return 0;
+
+    BOOL topBand = (point.y < 0.0 && point.y >= -t);
+    BOOL bottomBand = (point.y > H && point.y <= H + t);
+    BOOL leftBand = (point.x < 0.0 && point.x >= -t);
+    BOOL rightBand = (point.x > W && point.x <= W + t);
+
+    // Diagonal regions are L-shapes wrapping each outside corner: arms run along both adjoining edges but
+    // stop short of the middle so edge drags stay edge drags.
+    if ((topBand && point.x >= -t && point.x <= arm) ||
+        (leftBand && point.y >= -t && point.y <= arm))
+        return MWResizeEdgeLeft | MWResizeEdgeTop;
+    if ((topBand && point.x >= W - arm && point.x <= W + t) ||
+        (rightBand && point.y >= -t && point.y <= arm))
+        return MWResizeEdgeRight | MWResizeEdgeTop;
+    if ((bottomBand && point.x >= -t && point.x <= arm) ||
+        (leftBand && point.y >= H - arm && point.y <= H + t))
+        return MWResizeEdgeLeft | MWResizeEdgeBottom;
+    if ((bottomBand && point.x >= W - arm && point.x <= W + t) ||
+        (rightBand && point.y >= H - arm && point.y <= H + t))
+        return MWResizeEdgeRight | MWResizeEdgeBottom;
+
+    if (topBand && point.x >= arm && point.x <= W - arm) return MWResizeEdgeTop;
+    if (bottomBand && point.x >= arm && point.x <= W - arm) return MWResizeEdgeBottom;
+    if (leftBand && point.y >= arm && point.y <= H - arm) return MWResizeEdgeLeft;
+    if (rightBand && point.y >= arm && point.y <= H - arm) return MWResizeEdgeRight;
+    return 0;
+}
+
+- (UIView *)mw_resizeHandleForMask:(NSInteger)mask {
+    if (!mask) return nil;
+    for (UIView *h in self.resizeHandles) {
+        if (h.tag == mask) return h;
+    }
+    return nil;
+}
+
+- (UIView *)mw_extraHitTestForPoint:(CGPoint)point withEvent:(UIEvent *)event {
+    if (self.mwClosing || self.mwSnapped) return nil;
+    BOOL outside = !CGRectContainsPoint(self.bounds, point);
+    if (!outside) return nil;
+
+    if (self.resizeModeActive) {
+        NSInteger mask = [self mw_resizeHandleMaskForPoint:point];
+        UIView *handle = [self mw_resizeHandleForMask:mask];
+        if (handle) return handle;
+    }
+    if (!self.titleBar.hidden) {
+        CGRect tb = self.titleBar.frame;
+        CGPoint tp = CGPointMake(point.x - tb.origin.x, point.y - tb.origin.y);
+        if (self.trafficLights) {
+            CGRect lf = self.trafficLights.frame;
+            CGPoint lp = CGPointMake(tp.x - lf.origin.x, tp.y - lf.origin.y);
+            if ([self.trafficLights pointInside:lp withEvent:event]) return self.trafficLights;
+        }
+        if (self.resizeLights) {
+            CGRect rf = self.resizeLights.frame;
+            CGPoint rp = CGPointMake(tp.x - rf.origin.x, tp.y - rf.origin.y);
+            if ([self.resizeLights pointInside:rp withEvent:event]) return self.resizeLights;
+        }
+    }
+    return nil;
+}
+
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
-    UIView *hit = [super hitTest:point withEvent:event];
+    UIView *extra = [self mw_extraHitTestForPoint:point withEvent:event];
+    UIView *hit = extra ?: [super hitTest:point withEvent:event];
     static int hn;
     if (hn++ < 30) NSLog(@"[MilkyWay] hit test %@ -> %@ %p super=%@ pt=%@", self.bundleIdentifier,
                          hit ? NSStringFromClass(object_getClass(hit)) : @"nil", hit,
@@ -3301,7 +3373,8 @@ static void mw_start_diag_timer(void) {
 }
 
 - (UIView *)_hitTest:(CGPoint)point withEvent:(UIEvent *)event windowServerHitTestWindow:(UIWindow *)window {
-    UIView *hit = [super _hitTest:point withEvent:event windowServerHitTestWindow:window];
+    UIView *extra = [self mw_extraHitTestForPoint:point withEvent:event];
+    UIView *hit = extra ?: [super _hitTest:point withEvent:event windowServerHitTestWindow:window];
     static int n;
     if (n++ < 40) NSLog(@"[MilkyWay] ws hit test %@ -> %@ %p super=%@ pt=%@", self.bundleIdentifier,
                         hit ? NSStringFromClass(object_getClass(hit)) : @"nil", hit,
