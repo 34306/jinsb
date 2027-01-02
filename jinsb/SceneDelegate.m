@@ -5,6 +5,7 @@
 #import "Prefs.h"
 #import "Sources.h"
 #import "AppInject.h"
+#import "jinsb-Swift.h"
 
 @interface SceneDelegate ()
 
@@ -27,10 +28,13 @@
     sources.tabBarItem = [[UITabBarItem alloc] initWithTitle:T(@"Sources") image:[UIImage systemImageNamed:@"shippingbox"] tag:2];
     UINavigationController *apps = [[UINavigationController alloc] initWithRootViewController:[AppsViewController new]];
     apps.tabBarItem = [[UITabBarItem alloc] initWithTitle:T(@"Apps") image:[UIImage systemImageNamed:@"app.badge.checkmark"] tag:3];
-    UITabBarController *tabs = [UITabBarController new]; tabs.viewControllers = @[log, tweaks, apps, sources];
+    UIViewController *shift = [ShiftTab controller];       // SDKShift/ShiftInterface.swift
+    shift.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"SDKShift" image:[UIImage systemImageNamed:@"arrow.triangle.swap"] tag:4];
+    UITabBarController *tabs = [UITabBarController new]; tabs.viewControllers = @[log, tweaks, apps, sources, shift];
     if ([NSProcessInfo.processInfo.arguments containsObject:@"tab=apps"]) tabs.selectedIndex = 2;
     if ([NSProcessInfo.processInfo.arguments containsObject:@"tab=tweaks"]) tabs.selectedIndex = 1;
     if ([NSProcessInfo.processInfo.arguments containsObject:@"tab=sources"]) tabs.selectedIndex = 3;
+    if ([NSProcessInfo.processInfo.arguments containsObject:@"tab=sdkshift"]) tabs.selectedIndex = 4;
     self.window.rootViewController = tabs;
     [log.viewControllers.firstObject loadViewIfNeeded];      // the log's controller reads the launch arguments, whichever tab is in front
 }

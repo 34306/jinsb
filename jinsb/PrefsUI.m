@@ -8,6 +8,8 @@
 #import "Resident.h"
 
 // ---------------- one tweak's settings ----------------
+// A text of its settings: in the language chosen there, if the package has its own (Sources.h), else in that of the app.
+static NSString *text_of(NSString *tweak, NSString *s) { return sources_text(sources_installed_package(tweak), s) ?: T(s); }
 @interface TweakPrefsViewController () <UITextFieldDelegate>
 @property (nonatomic, copy) NSString *tweak;
 @end
@@ -23,18 +25,31 @@
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:T(@"Defaults") style:UIBarButtonItemStylePlain target:self action:@selector(defaults)];
 }
 - (void)defaults { [self.view endEditing:YES]; prefs_reset(_tweak); [self.tableView reloadData]; }
-- (NSArray<NSDictionary *> *)settings { return [_rows filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSDictionary *r, id b) { return [r[@"kind"] integerValue] != PrefNote; }]]; }
-- (NSString *)notes { NSMutableArray *a = [NSMutableArray array]; for (NSDictionary *r in _rows) if ([r[@"kind"] integerValue] == PrefNote) [a addObject:T(r[@"title"])]; return [a componentsJoinedByString:@"\n"]; }
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 1; }
-- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return [self settings].count; }
-- (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s { return [self notes]; }
+- (NSArray<NSDictionary *> *)settings { return [_rows filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSDictionary *r, id b) { PrefKind k = [r[@"kind"] integerValue]; return k != PrefNote && k != PrefLink; }]]; }
+// who made it: the author of the package and its links, in a section of their own; empty for the tweaks of jinsb
+- (NSArray<NSDictionary *> *)about {
+    NSMutableArray *a = [NSMutableArray array]; NSString *author = sources_installed_package(_tweak)[@"author"];
+    if ([author isKindOfClass:NSString.class] && author.length) [a addObject:@{ @"key": @"", @"title": author, @"kind": @(PrefNote) }];
+    for (NSDictionary *r in _rows) if ([r[@"kind"] integerValue] == PrefLink) [a addObject:r];
+    return a;
+}
+- (NSDictionary *)rowAt:(NSIndexPath *)ip { return (ip.section ? [self about] : [self settings])[ip.row]; }
+- (NSString *)notes { NSMutableArray *a = [NSMutableArray array]; for (NSDictionary *r in _rows) if ([r[@"kind"] integerValue] == PrefNote) [a addObject:text_of(_tweak, r[@"title"])]; return [a componentsJoinedByString:@"\n"]; }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return [self about].count ? 2 : 1; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return (s ? [self about] : [self settings]).count; }
+- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s { return s ? text_of(_tweak, @"Author") : nil; }
+- (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s { return s ? nil : [self notes]; }
 static NSString *number_text(double v, double step) { return step >= 1 ? [NSString stringWithFormat:@"%.0f", v] : [NSString stringWithFormat:@"%.1f", v]; }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
-    NSDictionary *r = [self settings][ip.row]; NSString *key = r[@"key"]; PrefKind kind = [r[@"kind"] integerValue]; id value = prefs_get(_tweak, key);
+    NSDictionary *r = [self rowAt:ip]; NSString *key = r[@"key"]; PrefKind kind = [r[@"kind"] integerValue]; id value = prefs_get(_tweak, key);
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
-    cell.selectionStyle = UITableViewCellSelectionStyleNone; cell.textLabel.text = T(r[@"title"]); cell.textLabel.numberOfLines = 0;
+    cell.selectionStyle = UITableViewCellSelectionStyleNone; cell.textLabel.text = text_of(_tweak, r[@"title"]); cell.textLabel.numberOfLines = 0;
     __weak typeof(self) me = self; NSString *tweak = _tweak;
-    if (kind == PrefSwitch) {
+    if (kind == PrefLink) {
+        cell.selectionStyle = UITableViewCellSelectionStyleDefault; cell.textLabel.textColor = self.view.tintColor;
+        UIImageView *arrow = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"arrow.up.right"]]; arrow.tintColor = UIColor.tertiaryLabelColor; cell.accessoryView = arrow;
+        cell.accessibilityTraits = UIAccessibilityTraitLink;
+    } else if (kind == PrefSwitch) {
         UISwitch *sw = [UISwitch new]; sw.on = [value boolValue];
         [sw addAction:[UIAction actionWithHandler:^(UIAction *a) { prefs_set(tweak, key, @(((UISwitch *)a.sender).on)); }] forControlEvents:UIControlEventValueChanged];
         cell.accessoryView = sw;
@@ -43,7 +58,7 @@ static NSString *number_text(double v, double step) { return step >= 1 ? [NSStri
         double lo = [r[@"min"] doubleValue], hi = [r[@"max"] doubleValue], step = [r[@"step"] doubleValue] ?: 1;
         cell.textLabel.text = nil;
         UILabel *title = [UILabel new], *shown = [UILabel new]; UISlider *slider = [UISlider new];
-        title.text = T(r[@"title"]); title.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody]; title.numberOfLines = 0;
+        title.text = text_of(tweak, r[@"title"]); title.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody]; title.numberOfLines = 0;
         shown.text = number_text([value doubleValue], step); shown.textColor = UIColor.secondaryLabelColor; shown.font = [UIFont monospacedDigitSystemFontOfSize:17 weight:UIFontWeightRegular];
         [shown setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
         slider.minimumValue = lo; slider.maximumValue = hi; slider.value = [value doubleValue];
@@ -67,13 +82,17 @@ static NSString *number_text(double v, double step) { return step >= 1 ? [NSStri
         NSMutableArray *items = [NSMutableArray array]; NSString *now = [value description];
         UIButtonConfiguration *conf = [UIButtonConfiguration plainButtonConfiguration]; conf.contentInsets = NSDirectionalEdgeInsetsMake(6, 6, 6, 0);
         UIButton *button = [UIButton buttonWithConfiguration:conf primaryAction:nil];
-        for (NSString *option in r[@"options"]) { UIAction *a = [UIAction actionWithTitle:T(option) image:nil identifier:nil handler:^(UIAction *act) { prefs_set(tweak, key, option); [me.tableView reloadData]; }];
+        for (NSString *option in r[@"options"]) { UIAction *a = [UIAction actionWithTitle:text_of(tweak, option) image:nil identifier:nil handler:^(UIAction *act) { prefs_set(tweak, key, option); [me.tableView reloadData]; }];
             a.state = [option isEqualToString:now] ? UIMenuElementStateOn : UIMenuElementStateOff; [items addObject:a]; }
         button.menu = [UIMenu menuWithChildren:items]; button.showsMenuAsPrimaryAction = YES; button.changesSelectionAsPrimaryAction = YES;
         [button sizeToFit]; CGRect f = button.frame; f.size.width = MIN(MAX(f.size.width, 60), 220); f.size.height = 36; button.frame = f;
         cell.accessoryView = button;
     }
     return cell;
+}
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
+    [tv deselectRowAtIndexPath:ip animated:YES]; NSDictionary *r = [self rowAt:ip]; if ([r[@"kind"] integerValue] != PrefLink) return;
+    [UIApplication.sharedApplication openURL:[NSURL URLWithString:r[@"url"]] options:@{} completionHandler:nil];
 }
 - (BOOL)textFieldShouldReturn:(UITextField *)field { [field resignFirstResponder]; return YES; }
 @end
@@ -105,7 +124,8 @@ static NSString *number_text(double v, double step) { return step >= 1 ? [NSStri
     NSDictionary *package = ip.section ? _installed[ip.row] : nil; NSString *name = package ? package[@"id"] : _names[ip.row]; BOOL settings = prefs_schema(name).count > 0;
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
     cell.textLabel.text = package ? (package[@"name"] ?: name) : name;
-    cell.detailTextLabel.text = package ? [NSString stringWithFormat:@"%@%@", package[@"version"] ?: @"", settings ? [@" · " stringByAppendingString:T(@"Settings")] : @""] : settings ? T(@"Settings") : nil; cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
+    NSString *author = [package[@"author"] isKindOfClass:NSString.class] && [package[@"author"] length] ? [@" · " stringByAppendingString:package[@"author"]] : @"";
+    cell.detailTextLabel.text = package ? [NSString stringWithFormat:@"%@%@%@", package[@"version"] ?: @"", author, settings ? [@" · " stringByAppendingString:T(@"Settings")] : @""] : settings ? T(@"Settings") : nil; cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
     cell.selectionStyle = settings ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
     if (package) { cell.imageView.image = [UIImage systemImageNamed:@"puzzlepiece.extension"]; __weak UITableViewCell *weak = cell; NSString *shown = cell.textLabel.text;
         sources_icon(package, ^(UIImage *image) { UITableViewCell *c = weak; if (!image || ![c.textLabel.text isEqualToString:shown]) return;

@@ -14,7 +14,7 @@
 //      ↑ 12 KB/s    upload
 //      ↓ 1.2 MB/s   download
 //
-// in nethudtweak's type (the system font, 9 pt, regular weight, one colour), to the right of the indicator's
+// in nethudtweak's type (the system font, 9 pt by default, regular weight, one colour), to the right of the indicator's
 // symbol, inside the indicator's own view: bell and readout are one element of the status bar, the way the clock
 // and the date under it are one. Values have at most six characters, with the full unit: 0 B .. 999 B,
 // 1.0 KB .. 9.9 KB, 10 KB .. 999 KB, 1.0 MB .. 999 MB, and "/s" as in nethudtweak - except in the row form of the
@@ -63,9 +63,11 @@ static BOOL nhIsDuo(void) {
 @end
 
 #define NH_TAG      0x4E4855        // of a box, to find one that an earlier run left behind
-#define NH_ROW_W    46.0            // width of "↑ 999 MB/s": the arrow's column (7) and the value
-#define NH_ROW_W_SHORT 40.0         // without the "/s"
-#define NH_ROW_H    11.0
+static CGFloat kFontSize = 9.0;
+static BOOL kBold = YES;
+static UIFont *nhFont(void) { return kBold ? [UIFont systemFontOfSize:kFontSize weight:UIFontWeightBold] : [UIFont systemFontOfSize:kFontSize]; }
+static CGFloat nhRowHeight(void) { return ceil(11.0 * kFontSize / 9.0); }
+static BOOL nhBeside;
 #define NH_GAP      2.0             // between the indicator's symbol and the readout
 #define NH_ID       @"NetHUD"       // identifier of the width constraint an indicator gets
 
@@ -77,7 +79,8 @@ static BOOL nhIsDuo(void) {
 @property (nonatomic, strong) UIColor *color;
 @property (nonatomic, assign) BOOL visible;
 @property (nonatomic, assign) BOOL compact;                 // without "/s" (the row form of the cluster)
-@property (nonatomic, assign) CGFloat width;
+@property (nonatomic, assign) CGFloat width, fontSize;
+@property (nonatomic, assign) BOOL bold;
 @end
 @implementation NHBox
 @end
@@ -132,9 +135,8 @@ static NSString *nhFormat(unsigned long long bytesPerSecond) {
 }
 
 // ---- boxes ----
-static UILabel *nhLabel(NSString *text, CGRect frame, NSTextAlignment alignment) {
-    UILabel *l = [[UILabel alloc] initWithFrame:frame];
-    l.font = [UIFont systemFontOfSize:9.0];             // as in nethudtweak
+static UILabel *nhLabel(NSString *text, NSTextAlignment alignment) {
+    UILabel *l = [[UILabel alloc] init];
     l.textAlignment = alignment;
     l.textColor = [UIColor whiteColor];
     l.adjustsFontSizeToFitWidth = YES;
@@ -145,16 +147,16 @@ static UILabel *nhLabel(NSString *text, CGRect frame, NSTextAlignment alignment)
 }
 static NHBox *nhMakeBox(UIView *host) {
     NHBox *b = [NHBox new];
-    UIView *view = [[UIView alloc] initWithFrame:CGRectMake(0, 0, NH_ROW_W, 2 * NH_ROW_H)];
+    UIView *view = [[UIView alloc] init];
     view.userInteractionEnabled = NO;
     view.tag = NH_TAG;
     view.hidden = YES;
-    b.upArrow = nhLabel(@"↑", CGRectMake(0, 0, 7, NH_ROW_H), NSTextAlignmentCenter);
-    b.up = nhLabel(@"0 B", CGRectMake(8, 0, NH_ROW_W - 8, NH_ROW_H), NSTextAlignmentLeft);
-    b.downArrow = nhLabel(@"↓", CGRectMake(0, NH_ROW_H, 7, NH_ROW_H), NSTextAlignmentCenter);
-    b.down = nhLabel(@"0 B", CGRectMake(8, NH_ROW_H, NH_ROW_W - 8, NH_ROW_H), NSTextAlignmentLeft);
+    b.upArrow = nhLabel(@"↑", NSTextAlignmentCenter);
+    b.up = nhLabel(@"0 B", NSTextAlignmentLeft);
+    b.downArrow = nhLabel(@"↓", NSTextAlignmentCenter);
+    b.down = nhLabel(@"0 B", NSTextAlignmentLeft);
     for (UILabel *l in @[b.upArrow, b.up, b.downArrow, b.down]) [view addSubview:l];
-    b.view = view; b.width = NH_ROW_W;
+    b.view = view;
     [host addSubview:view];
 #ifdef RL_TWEAK_H
     rl_when_app_gone(view, @selector(setHidden:), YES);     // the numbers must not stand still on screen when the app is gone
@@ -199,10 +201,19 @@ static void nhFitForm(NHCluster *c) {
     NHBox *b = c.box;
     CGRect space = c.space.bounds;
     BOOL compact = space.size.width > space.size.height;
-    if (compact == b.compact) return;
-    b.compact = compact; b.width = compact ? NH_ROW_W_SHORT : NH_ROW_W;
-    b.up.frame = CGRectMake(8, 0, b.width - 8, NH_ROW_H);
-    b.down.frame = CGRectMake(8, NH_ROW_H, b.width - 8, NH_ROW_H);
+    if (compact == b.compact && b.fontSize == kFontSize && b.bold == kBold) return;
+    CGFloat h = nhRowHeight(), x = ceil(8.0 * kFontSize / 9.0);
+    b.compact = compact;
+    b.width = ceil((compact ? 40.0 : 46.0) * kFontSize / 9.0);
+    if (b.fontSize != kFontSize || b.bold != kBold) {
+        UIFont *font = nhFont();
+        for (UILabel *label in @[b.upArrow, b.up, b.downArrow, b.down]) label.font = font;
+    }
+    b.upArrow.frame = CGRectMake(0, 0, x - 1, h);
+    b.downArrow.frame = CGRectMake(0, h, x - 1, h);
+    b.up.frame = CGRectMake(x, 0, b.width - x, h);
+    b.down.frame = CGRectMake(x, h, b.width - x, h);
+    b.fontSize = kFontSize; b.bold = kBold;
     b.placement = nil;
     if (b.visible) nhShow(b, YES);
 }
@@ -286,7 +297,7 @@ static void nhJoinIcon(NHCluster *c, UIView *icon) {
         // (an indicator that was just made has no height yet - seen 21:20, the readout stood 8 pt too high for
         // some seconds: the placement is not taken as final then, the next tick does it again)
         b.placement = h > 1.0 ? placement : nil;
-        b.view.frame = CGRectMake(natural + NH_GAP, (h - 2 * NH_ROW_H) / 2.0, b.width, 2 * NH_ROW_H);
+        b.view.frame = CGRectMake(natural + NH_GAP, (h - 2 * nhRowHeight()) / 2.0, b.width, 2 * nhRowHeight());
         if (h > 1.0) NSLog(@"[NetHUD] cluster in %@: readout is a part of the indicator (symbol %.1f wide, element %.1f%@)", NSStringFromClass([c.space.window class]), natural, natural + NH_GAP + b.width, b.compact ? @", row form" : @"");
     }
 }
@@ -298,7 +309,7 @@ static void nhSitOverClock(NHCluster *c) {
     if (b.view.superview != c.space) { [c.space addSubview:b.view]; b.placement = nil; b.view.autoresizingMask = UIViewAutoresizingNone; }
     nhFitForm(c);
     CGRect clock = c.clock.frame;
-    CGRect rect = CGRectMake(CGRectGetMidX(clock) - b.width / 2.0, CGRectGetMinY(clock) - 1.0 - 2 * NH_ROW_H, b.width, 2 * NH_ROW_H);
+    CGRect rect = CGRectMake(CGRectGetMidX(clock) - b.width / 2.0, CGRectGetMinY(clock) - 1.0 - 2 * nhRowHeight(), b.width, 2 * nhRowHeight());
     NSString *placement = [NSString stringWithFormat:@"clock %.0f %.0f %.0f", rect.origin.x, rect.origin.y, b.width];
     if (![placement isEqualToString:b.placement]) {
         b.placement = placement;
@@ -341,6 +352,7 @@ static void nhSyncColor(NHCluster *c) {
 // A string view of a status bar. When it is a clock, its cluster gets a readout (once) and the readout is placed;
 // the style gives the colour.
 static void nhNoteStringView(UILabel *view, id attributes) {
+    if (!nhBeside) return;
     UIView *space = view.superview;
     if (!space) return;
     NHCluster *c = nil;
@@ -360,19 +372,14 @@ static void nhNoteStringView(UILabel *view, id attributes) {
     if (now - c.coloredAt > 0.2) { c.coloredAt = now; nhSyncColor(c); }
 }
 
-%group NHDuo
+%group NetHUD
 %hook STUIStatusBarStringView
-
-- (void)applyStyleAttributes:(id)attributes {
-    %orig;
-    @try { nhNoteStringView((UILabel *)self, attributes); } @catch (__unused NSException *e) {}
-}
 
 // A status bar rebuilds its views now and then (after unlocking, when it changes its form): the new clock is known
 // the moment it enters the window or gets its text - these are called a few times a minute.
 - (void)didMoveToWindow {
     %orig;
-    @try { if (self.window) nhNoteStringView((UILabel *)self, nil); } @catch (__unused NSException *e) {}
+    @try { if (nhBeside && self.window) nhNoteStringView((UILabel *)self, nil); } @catch (__unused NSException *e) {}
 }
 
 - (void)setText:(NSString *)text {
@@ -392,7 +399,7 @@ static void nhNoteStringView(UILabel *view, id attributes) {
 // A plain window over everything with one UILabel. The label has no backdrop layer and is drawn once; its colour is
 // the legible status bar colour the system computes for whatever is behind the top of the screen
 // (-[STUIStatusBarStringView applyStyleAttributes:], attribute "textColor").
-static CGFloat kFontSize = 9.0;
+
 static CGFloat kTopOffset = 2.0;                // distance from the very top of the screen
 static UIWindow *nhWindow;
 static UILabel *nhLine;
@@ -436,12 +443,13 @@ static void nhClassicSetColor(UIColor *c) {
     if (nhLine) nhLine.textColor = c;
 }
 
-%group NHClassic
+%group NHStyle
 %hook STUIStatusBarStringView
 
 - (void)applyStyleAttributes:(id)attributes {
     %orig;
     @try {
+        if (nhBeside) { nhNoteStringView((UILabel *)self, attributes); return; }
         static CFAbsoluteTime last;              // style updates come in bursts; the colour of one is the colour of all
         CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
         static id latest;                        // what came too soon after the one before: its last one counts, a little later
@@ -489,18 +497,18 @@ static void nhClassicTick(void) {
 
 #ifdef RL_TWEAK_H
 // jinsb: size and position of the line are settings of the app's "Tweaks" tab
-static void nhClassicSettings(void) {
+static void nhReadSettings(void) {
     double size = rl_pref_double("NetHUD", "fontSize"), top = rl_pref_double("NetHUD", "topOffset");
-    if (size >= 5) kFontSize = size;
+    kFontSize = size >= 6 ? MIN(14.0, size) : 9.0;
+    kBold = rl_pref_bool("NetHUD", "bold");
     if (top >= 0) kTopOffset = top;
 }
 #else
-static void nhClassicSettings(void) {}
+static void nhReadSettings(void) {}
 #endif
 
 static void nhClassicSetup(void) {
     if (nhWindow) return;
-    nhClassicSettings();
     UIScreen *screen = [UIScreen mainScreen];
     UIWindowScene *scene = nhForegroundScene();
     nhWindow = scene ? [[UIWindow alloc] initWithWindowScene:scene] : [[UIWindow alloc] initWithFrame:screen.bounds];
@@ -515,7 +523,7 @@ static void nhClassicSetup(void) {
     nhWindow.rootViewController = controller;
 
     nhLine = [[UILabel alloc] init];
-    nhLine.font = [UIFont systemFontOfSize:kFontSize];
+    nhLine.font = nhFont();
     nhLine.textAlignment = NSTextAlignmentCenter;
     nhLine.textColor = nhAdaptive ?: [UIColor whiteColor];
     nhLine.numberOfLines = 1;
@@ -529,9 +537,6 @@ static void nhClassicSetup(void) {
 #endif
     nhClassicLayout(YES);
     NSLog(@"[NetHUD] classic form: one line at the top (window %.0f wide, line %.0f wide)", nhHostWidth, nhLineWidth);
-#ifdef RL_TWEAK_H
-    rl_pref_changed("NetHUD", ^{ nhClassicSettings(); nhLine.font = [UIFont systemFontOfSize:kFontSize]; nhClassicLayout(YES); });
-#endif
 }
 
 static void nhTick(void) {
@@ -566,31 +571,54 @@ static void nhTick(void) {
 extern NSArray *rl_find_views(const char *class_name);      // jinsb: the views of that class in SpringBoard's windows
 #endif
 
-%ctor {
-    nhReadCounters(&nhRx, &nhTx);
-    if (!nhIsDuo()) {
-        %init(NHClassic);
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            @try { nhClassicSetup(); } @catch (NSException *e) { NSLog(@"[NetHUD] classic form failed: %@", e); return; }
-            nhTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
-            dispatch_source_set_timer(nhTimer, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), NSEC_PER_SEC, NSEC_PER_SEC / 10);
-            dispatch_source_set_event_handler(nhTimer, ^{ nhClassicTick(); });
-            dispatch_resume(nhTimer);
-        });
+static void nhApplySettings(void) {
+    nhReadSettings();
+    nhBeside = nhIsDuo();
+    if (!nhBeside) {
+        for (NHCluster *c in [nhClusters copy]) {
+            nhLeaveIcon(c);
+            [c.box.view removeFromSuperview];
+        }
+        [nhClusters removeAllObjects];
+        if (!nhWindow) nhClassicSetup();
+        else {
+            nhLine.font = nhFont();
+            nhWindow.hidden = NO;
+            nhClassicLayout(YES);
+        }
         return;
     }
-    %init(NHDuo);
-    nhClusters = [NSMutableArray new];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    if (nhWindow) nhWindow.hidden = YES;
 #ifdef RL_TWEAK_H
-        // the status bars are already on screen: do not wait for their next style update
+    if (!nhClusters.count) {
         for (UILabel *view in rl_find_views("STUIStatusBarStringView")) {
             @try { nhNoteStringView(view, nil); } @catch (__unused NSException *e) {}
         }
+    }
 #endif
+    for (NHCluster *c in [nhClusters copy]) {
+        @try { nhPlace(c, NO); } @catch (NSException *e) { NSLog(@"[NetHUD] layout: %@", e); }
+    }
+}
+
+%ctor {
+    nhReadCounters(&nhRx, &nhTx);
+    nhClusters = [NSMutableArray new];
+    nhReadSettings();
+    nhBeside = nhIsDuo();
+    %init(NHStyle);
+    %init(NetHUD);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+#ifdef RL_TWEAK_H
+        rl_pref_changed("NetHUD", ^{ nhApplySettings(); });
+#endif
+        nhApplySettings();
         nhTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
         dispatch_source_set_timer(nhTimer, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), NSEC_PER_SEC, NSEC_PER_SEC / 10);
-        dispatch_source_set_event_handler(nhTimer, ^{ nhTick(); });
+        dispatch_source_set_event_handler(nhTimer, ^{
+            if (nhBeside) nhTick();
+            else nhClassicTick();
+        });
         dispatch_resume(nhTimer);
     });
 }

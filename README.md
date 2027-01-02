@@ -1,4 +1,23 @@
-# jinsb
+# jinsb-Duo
+
+jinsb for the iPhone Duo, by **beinglida** · [X @dreamer_in_ca](https://x.com/dreamer_in_ca) · [Telegram group](https://t.me/SDKShift)
+
+A modified version of [jinsb](https://github.com/34306/jinsb) by 34306, from its pull request #107 by ezzuldinSt, changed since 2027-01-01. Not the official jinsb: please report problems with this version here, not there.
+
+## Tweaks for the iPhone Duo
+
+In the app from the start, switched on, each with its settings in the Tweaks tab. Their source, [jinsb-tweaks-Sheldon](https://github.com/beinglida/jinsb-tweaks-Sheldon), is in the Sources tab too and brings their updates.
+
+| tweak | what it does |
+|---|---|
+| ActionButton-Duo | one tap, two taps and a long press on the status icons do what you choose, a slide sideways sets the brightness (DuoActionButton until 1.4) |
+| Nethud-Duo | upload and download speed beside the bell; takes the place of NetHUD |
+| 2nd-Duo | the date under the clock; takes the place of 2nd |
+| ClipLog-Duo | history of copied text and images; takes the place of ClipLog |
+| CamControl-Duo | presses of Camera Control do what you choose, a light press with a slide sets the brightness; a version for trying |
+| Translate-Duo | translates the screen in its place, opened with the action "Translate screen" of CamControl-Duo; by Apple on the iPhone first (`jinsb/TranslateHost.swift`), and what that cannot do by Google, which is sent that text, unless switched off; a version for trying |
+
+On the iPhone Duo the app does not offer NetHUD, 2nd and ClipLog of jinsb, so that no two of a kind run at once.
 
 iOS 27.0 - 27.2.1, and the betas from 27.0 beta 3 to 27.2.
 
@@ -11,6 +30,10 @@ iOS 27.0 - 27.2.1, and the betas from 27.0 beta 3 to 27.2.
 ![MilkyWay on the iPad](docs/milkyway_ipad.jpg)
 
 ![NetHUD on the iPad](docs/nethud_ipad_zoom.png)
+
+## SDKShift
+
+The tab "SDKShift" is [SDKShift for Duo](https://github.com/beinglida/SDKShift-for-Duo): it changes the SDK version that iOS keeps for an app, to try how the app shows on the two displays. Tap Inject first, choose the apps, check, apply, then respring and inject again. Before a change the database is copied to jinsb-Duo/Backups in the Files app. The restore points are kept in this app: restore the apps before you delete it. Those of the separate SDKShift app are not known here.
 
 ## Tweaks included
 
@@ -25,9 +48,9 @@ iOS 27.0 - 27.2.1, and the betas from 27.0 beta 3 to 27.2.
 | Cylinder | page effects on the home screen |
 | RealActionButton | one press and two presses of the Action button do what you choose; holding it stays as set in iOS |
 | ClipLog | history of copied text and images, opened with a swipe up on the keyboard. iOS may ask "Allow Paste" when something is copied: ClipLog keeps it once you allow it |
-| Themes | icon themes in the SnowBoard / Anemone format, from the Files app: jinsb/Themes |
-| Fonts | another font for SpringBoard: one that iOS has, or your own from the Files app: jinsb/Fonts |
-| KeyboardStyle | black keyboard, or a picture or colour behind the keys, in all apps; pictures from the Files app: jinsb/Keyboard |
+| Themes | icon themes in the SnowBoard / Anemone format, from the Files app: jinsb-Duo/Themes |
+| Fonts | another font for SpringBoard: one that iOS has, or your own from the Files app: jinsb-Duo/Fonts |
+| KeyboardStyle | black keyboard, or a picture or colour behind the keys, in all apps; pictures from the Files app: jinsb-Duo/Keyboard |
 
 ## Tweaks in the built-in source
 
@@ -78,4 +101,4 @@ How it works is at the top of `jinsb/resident.js`, `jinsb/Resident.m` and of `ji
 
 ## Licence
 
-terminus is GPL-3.0. Its third-party parts and the tweak sources keep their own licences. `jinsb/Cylinder` is from [ios-cylinder](https://github.com/vishalvinjapuri/ios-cylinder) (AGPL-3.0), with Lua (MIT) and the effect scripts of Cylinder and Cylinder Reborn (MIT); the licence texts are in that folder.
+terminus is GPL-3.0. `jinsb/SDKShift` is from SDKShift for Duo, whose engine derives from [ForceDuoApp](https://github.com/34306/ForceDuoApp) (GPL-3.0). Its third-party parts and the tweak sources keep their own licences. `jinsb/Cylinder` is from [ios-cylinder](https://github.com/vishalvinjapuri/ios-cylinder) (AGPL-3.0), with Lua (MIT) and the effect scripts of Cylinder and Cylinder Reborn (MIT); the licence texts are in that folder.

@@ -7,6 +7,7 @@
 #import "Prefs.h"
 #import "Bridge.h"
 #import "Sources.h"
+#import <notify.h>
 // The folders in Documents/Themes, read when the settings are first asked for. The folder is made here, so that it shows
 // up in the Files app.
 static NSArray<NSString *> *theme_options(void) {
@@ -39,13 +40,18 @@ static NSDictionary<NSString *, NSArray<NSDictionary *> *> *Schema(void) {
             SL(@"timeSize", @"Time size", 15, 8, 24, 0.5),
             SL(@"dateSize", @"Date size", 8, 5, 16, 0.5),
             CH(@"timeWeight", @"Time weight", @"Semibold", @"Regular", @"Medium", @"Semibold", @"Bold"),
+            SW(@"bold", @"Bold text", YES),
             NOTE(@"Formats use the Unicode date patterns: HH:mm, h:mm a, E dd/MM/yyyy, EEEE d MMM, ..."),
         ],
         @"NetHUD": @[
             CH(@"form", @"Layout", @"Automatic", @"Automatic", @"Beside the bell", @"One line at the top"),
             SL(@"fontSize", @"Text size", 9, 6, 14, 0.5),
+            SW(@"bold", @"Bold text", YES),
             SL(@"topOffset", @"Distance from the top", 2, 0, 80, 1),
-            NOTE(@"Automatic is \"beside the bell\" on the iPhone Duo and one line at the top elsewhere; the layout is chosen when the tweak starts. Text size and distance belong to the one-line layout and apply at once."),
+            SW(@"bellPress", @"Long press the bell", YES),
+            CH(@"bellAction", @"Bell action", @"Flashlight", @"Flashlight", @"Camera", @"Silent mode", @"Screenshot", @"Lock", @"ClipLog", @"App", @"Shortcut", @"Nothing"),
+            TX(@"bellTarget", @"App or shortcut for the bell", @""),
+            NOTE(@"Automatic is \"beside the bell\" on the iPhone Duo and one line at the top elsewhere; layout and text size apply immediately. Distance from the top only affects the one-line layout. A long press on the bell (the indicator beside the readout, iPhone Duo only) does what the Action button's one press is set to do."),
         ],
         @"DuoMirror": @[
             SW(@"leftHanded", @"Dock on the left", YES),
@@ -76,25 +82,27 @@ static NSDictionary<NSString *, NSArray<NSDictionary *> *> *Schema(void) {
         @"ClipLog": @[
             SW(@"images", @"Keep images", YES),
             SW(@"paste", @"Paste at once", YES),
+            SW(@"late", @"Save only when the list opens (if iOS asks at every copy)", NO),
+            CH(@"allow", @"When iOS asks to allow the paste", @"Show the question", @"Show the question", @"Always allow", @"Never allow"),
             CH(@"open", @"Opens with a swipe up", @"On the keyboard", @"On the keyboard", @"At the right edge", @"At the left edge", @"Off"),
             SL(@"items", @"Entries kept", 100, 20, 300, 10),
             NOTE(@"A long swipe up that starts on the keyboard opens the list over any app, or give the Action button \"ClipLog\". Tap an entry to copy it again; swipe it for favourites and delete. Everything copied is kept, passwords too, unless the app marks them. The list stays on this device, in jinsb's folder."),
         ],
         @"Themes": @[
             row(@"theme", @"Theme", PrefChoice, @"None", @{ @"options": theme_options() }),
-            NOTE(@"Icon themes made for SnowBoard or Anemone. In the Files app put the theme's folder (the one with \"IconBundles\" in it) into On My iPhone > jinsb > Themes, then open this app again. Icons on the home screen, in the dock and in the App Library change; folder previews do not."),
+            NOTE(@"Icon themes made for SnowBoard or Anemone. In the Files app put the theme's folder (the one with \"IconBundles\" in it) into On My iPhone > jinsb-Duo > Themes, then open this app again. Icons on the home screen, in the dock and in the App Library change; folder previews do not."),
         ],
         @"Fonts": @[
             row(@"font", @"Font", PrefChoice, @"None", @{ @"options": jinsb_font_options() }),
             SL(@"size", @"Size (%)", 100, 70, 130, 5),
-            NOTE(@"The font of the home screen, the lock screen, notifications and Control Centre; no file of iOS is changed. For a font of your own put the ttf or otf file, or a folder with its regular and bold files, into On My iPhone > jinsb > Fonts in the Files app, then open this app again. Apps, the status bar clock and some texts of iOS keep their font."),
+            NOTE(@"The font of the home screen, the lock screen, notifications and Control Centre; no file of iOS is changed. For a font of your own put the ttf or otf file, or a folder with its regular and bold files, into On My iPhone > jinsb-Duo > Fonts in the Files app, then open this app again. Apps, the status bar clock and some texts of iOS keep their font."),
         ],
         @"KeyboardStyle": @[
             CH(@"look", @"Look", @"Black", @"Black", @"Picture", @"Colour", @"As in iOS"),
             row(@"picture", @"Picture", PrefChoice, @"None", @{ @"options": jinsb_keyboard_pictures() }),
             SL(@"dim", @"Darken the picture (%)", 40, 0, 90, 5),
             TX(@"color", @"Colour (RRGGBB)", @"1B2A4A"),
-            NOTE(@"For the keyboard of all apps. In the Files app put pictures into On My iPhone > jinsb > Keyboard, then open this app again. After Inject the keyboard shows for a few seconds; keep jinsb open until it is gone. The look also stays when this tweak is turned off or jinsb is closed: choose \"As in iOS\" to take it away."),
+            NOTE(@"For the keyboard of all apps. In the Files app put pictures into On My iPhone > jinsb-Duo > Keyboard, then open this app again. After Inject the keyboard shows for a few seconds; keep jinsb open until it is gone. The look also stays when this tweak is turned off or jinsb is closed: choose \"As in iOS\" to take it away."),
         ],
         @"Cylinder": @[
             row(@"effect", @"Effect", PrefChoice, @"Cube", @{ @"options": jinsb_cylinder_options() }),
@@ -122,12 +130,32 @@ void rl_pref_changed(const char *tweak, void (^handler)(void)) {
     static dispatch_once_t once; dispatch_once(&once, ^{ gHandlers = [NSMutableDictionary dictionary]; });
     @synchronized (gHandlers) { NSMutableArray *a = gHandlers[@(tweak)]; if (!a) gHandlers[@(tweak)] = a = [NSMutableArray array]; [a addObject:[handler copy]]; }
 }
+// jinsb-Duo: a script that stays in SpringBoard goes on after this app was closed, but hears of a setting only after the next Inject. So the
+// numbers among the settings are also said to the whole phone, as the state of a notification: a hundred times the value, and 1. A script that
+// wants to follow at once listens to "com.beinglida.setting.<tweak>.<key>" (Translate-Duo does).
+static void say_numbers(NSString *tweak) {
+    static NSMutableDictionary<NSString *, NSNumber *> *tokens, *said; static dispatch_once_t once; dispatch_once(&once, ^{ tokens = [NSMutableDictionary dictionary]; said = [NSMutableDictionary dictionary]; });
+    if (![tweak hasSuffix:@"-Duo"]) return;
+    @synchronized (tokens) {
+        for (NSDictionary *r in prefs_schema(tweak)) {
+            NSString *key = r[@"key"]; if (![key isKindOfClass:NSString.class] || !key.length) continue;
+            id v = prefs_get(tweak, key); if (![v isKindOfClass:NSNumber.class]) continue;
+            double d = [v doubleValue]; if (!(d >= 0 && d <= 100000)) continue;
+            NSString *name = [NSString stringWithFormat:@"com.beinglida.setting.%@.%@", tweak, key]; uint64_t state = (uint64_t)(d * 100 + 0.5) + 1;
+            if ([said[name] unsignedLongLongValue] == state) continue;
+            if (!tokens[name]) { int t = 0; if (notify_register_check(name.UTF8String, &t) != NOTIFY_STATUS_OK) continue; tokens[name] = @(t); }
+            if (notify_set_state(tokens[name].intValue, state) != NOTIFY_STATUS_OK) continue;
+            said[name] = @(state); notify_post(name.UTF8String);
+        }
+    }
+}
 // A slider sends a value with every point it moves: the handlers of a tweak run once, a moment after the last one.
 static void notify(NSString *tweak) {
     static dispatch_once_t once; dispatch_once(&once, ^{ gPending = [NSMutableSet set]; });
     @synchronized (gPending) { if ([gPending containsObject:tweak]) return; [gPending addObject:tweak]; }
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), rl_tweak_queue(), ^{
         @synchronized (gPending) { [gPending removeObject:tweak]; }
+        say_numbers(tweak);
         if (!g_rl_ready) return;                    // nothing runs in SpringBoard yet: the tweak reads the value when it starts
         NSArray *handlers; @synchronized (gHandlers) { handlers = [gHandlers[tweak] copy]; }
         for (void (^h)(void) in handlers) { @try { h(); } @catch (id e) { rl_log(@"[PREFS] exception in %@'s handler: %@", tweak, e); } }

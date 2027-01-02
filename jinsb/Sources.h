@@ -27,6 +27,9 @@ void sources_uninstall(NSString *identifier);
 NSComparisonResult sources_compare_versions(NSString *a, NSString *b);
 void sources_icon(NSDictionary *item, void (^done)(UIImage *image));           // of a source or a package; on the main queue
 NSArray<NSDictionary *> *sources_prefs_schema(NSString *identifier);            // rows as Prefs.h wants them
+// A package can bring translations of its texts ("languages", see tools/make_source.py). Its settings then begin with a choice of the
+// language, English at first. This is a text of the package in the chosen language; nil = the package has no languages.
+NSString *sources_text(NSDictionary *package, NSString *s);
 
 @interface SourcesViewController : UITableViewController      // the "Sources" tab
 @end

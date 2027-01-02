@@ -101,7 +101,7 @@ static void show_error(UIViewController *from, NSString *title, NSString *messag
         [cell show:p symbol:@"puzzlepiece.extension"]; return cell;
     }
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:ip.section == 2 ? UITableViewCellStyleValue1 : UITableViewCellStyleDefault reuseIdentifier:nil]; cell.selectionStyle = UITableViewCellSelectionStyleNone;
-    if (ip.section == 1) { cell.textLabel.numberOfLines = 0; cell.textLabel.text = [p[@"description"] isKindOfClass:NSString.class] && [p[@"description"] length] ? p[@"description"] : T(@"No description."); }
+    if (ip.section == 1) { cell.textLabel.numberOfLines = 0; cell.textLabel.text = [p[@"description"] isKindOfClass:NSString.class] && [p[@"description"] length] ? (sources_text(p, p[@"description"]) ?: p[@"description"]) : T(@"No description."); }
     else if (ip.section == 2) { NSArray *f = [self facts][ip.row]; cell.textLabel.text = f[0]; cell.detailTextLabel.text = f[1]; cell.detailTextLabel.adjustsFontSizeToFitWidth = YES; cell.detailTextLabel.minimumScaleFactor = 0.6; }
     else { BOOL settings = prefs_schema(p[@"id"]).count && ip.row == 0; cell.selectionStyle = UITableViewCellSelectionStyleDefault;
         cell.textLabel.text = settings ? T(@"Settings") : T(@"Remove"); cell.textLabel.textColor = settings ? UIColor.labelColor : UIColor.systemRedColor;
@@ -150,7 +150,7 @@ static void show_error(UIViewController *from, NSString *title, NSString *messag
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
     NSDictionary *p = _bySection[_sections[ip.section]][ip.row]; SourceCell *cell = [tv dequeueReusableCellWithIdentifier:@"p" forIndexPath:ip];
     cell.title.text = p[@"name"]; cell.line1.text = [NSString stringWithFormat:@"%@ · %@", [p[@"author"] isKindOfClass:NSString.class] ? p[@"author"] : p[@"id"], p[@"version"]];
-    cell.line2.text = [p[@"description"] isKindOfClass:NSString.class] ? p[@"description"] : nil;
+    cell.line2.text = [p[@"description"] isKindOfClass:NSString.class] ? (sources_text(p, p[@"description"]) ?: p[@"description"]) : nil;
     NSString *action = package_action(p); UIButtonConfiguration *conf = [UIButtonConfiguration grayButtonConfiguration]; conf.cornerStyle = UIButtonConfigurationCornerStyleCapsule; conf.buttonSize = UIButtonConfigurationSizeSmall;
     BOOL other = [action isEqualToString:@"OTHER DEVICE"];
     conf.title = [action isEqualToString:@"INSTALLED"] ? @"✓" : other ? ([p[@"only"] isEqualToString:@"duo"] ? T(@"Duo only") : T(@"Not for Duo")) : T(action); cell.button.configuration = conf; cell.button.enabled = ![action isEqualToString:@"INSTALLED"] && !other;

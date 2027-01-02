@@ -49,7 +49,8 @@ void rl_when_app_gone(id target, SEL sel, NSUInteger arg) {
 typedef struct { const char *name; void *fn; } tw_ctor;
 static NSString *const kTweaksOnByDefault = @" 2nd NetHUD MilkyWay ";
 // Tweaks made for one kind of device. "duo": the two-display iPhone (iPhone19,4); "bar": every other device.
-static NSString *const kTweaksForDuo = @" DuoMirror Dock5 ", *const kTweaksForBar = @" ";
+// jinsb-Duo: on the iPhone Duo, 2nd-Duo, Nethud-Duo and ClipLog-Duo (source/tweaks) take the place of these three.
+static NSString *const kTweaksForDuo = @" DuoMirror Dock5 ", *const kTweaksForBar = @" 2nd NetHUD ClipLog ";
 int rl_device_is_duo(void) {
     static int duo = -1; if (duo < 0) { char m[32] = {0}; size_t n = sizeof m - 1; sysctlbyname("hw.machine", m, &n, NULL, 0); duo = !strcmp(m, "iPhone19,4"); }
     return duo;

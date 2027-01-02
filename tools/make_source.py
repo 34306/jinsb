@@ -7,6 +7,7 @@
 #   tweaks/<Name>/package.json       { "id", "name", "version", "author", "description", "section", "only", "prefs": [...] }
 #   tweaks/<Name>/tweak.js           the tweak
 #   tweaks/<Name>/icon.png           optional
+#   tweaks/<Name>/languages.json     optional: [{ "name": "Deutsch", "code": "de", "strings": { "<text of package.json>": "<translation>" } }, ...]
 import argparse, base64, hashlib, json, os, re, shutil, sys
 
 def die(msg): sys.exit('make_source: ' + msg)
@@ -19,7 +20,7 @@ a = ap.parse_args()
 if bool(a.out) == bool(a.inline): die('give -o <folder> or --inline <file>')
 src = load(os.path.join(a.folder, 'source.json'))
 if not isinstance(src.get('name'), str): die('source.json needs "name"')
-KINDS = {'switch', 'slider', 'text', 'choice', 'note'}
+KINDS = {'switch', 'slider', 'text', 'choice', 'note', 'link'}
 packages = []
 tweaks = os.path.join(a.folder, 'tweaks')
 for name in sorted(os.listdir(tweaks)) if os.path.isdir(tweaks) else []:
@@ -36,19 +37,26 @@ for name in sorted(os.listdir(tweaks)) if os.path.isdir(tweaks) else []:
     if not os.path.isfile(js): die(f'{name}: no tweak.js')
     for r in p.get('prefs', []):
         if r.get('kind') not in KINDS: die(f'{name}: a setting needs "kind": one of {sorted(KINDS)}')
-        if r['kind'] != 'note' and not r.get('key'): die(f'{name}: a setting needs "key"')
+        if r['kind'] == 'link' and not str(r.get('url', '')).startswith('https://'): die(f'{name}: a link needs "url", beginning with https://')
+        if r['kind'] not in ('note', 'link') and not r.get('key'): die(f'{name}: a setting needs "key"')
+    lang = os.path.join(d, 'languages.json')
+    if os.path.isfile(lang):
+        p['languages'] = load(lang)
+        for l in p['languages']:
+            if not l.get('name') or not isinstance(l.get('strings'), dict): die(f'{name}/languages.json: a language needs "name" and "strings"')
     icon = os.path.join(d, 'icon.png')
     packages.append((p, open(js, encoding='utf-8').read(), icon if os.path.isfile(icon) else None))
 if not packages: die('no tweak found in ' + tweaks)
 src_icon = os.path.join(a.folder, src.get('icon', 'icon.png'))
 b64 = lambda path: base64.b64encode(open(path, 'rb').read()).decode()
-INDEX = ('id', 'name', 'version', 'author', 'description', 'section', 'only', 'app')
+INDEX = ('id', 'name', 'version', 'author', 'description', 'section', 'only', 'app', 'readyMade')
 
 if a.inline:
     repo = {'name': src['name'], 'description': src.get('description', ''), 'packages': []}
     if os.path.isfile(src_icon): repo['iconData'] = b64(src_icon)
     for p, js, icon in packages:
         e = {k: p[k] for k in INDEX if k in p}; e['prefs'] = p.get('prefs', []); e['script'] = js
+        if 'languages' in p: e['languages'] = p['languages']
         if icon: e['iconData'] = b64(icon)
         repo['packages'].append(e)
     json.dump(repo, open(a.inline, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
@@ -59,6 +67,7 @@ else:
     if os.path.isfile(src_icon): shutil.copyfile(src_icon, os.path.join(a.out, 'icon.png')); repo['icon'] = 'icon.png'
     for p, js, icon in packages:
         body = {k: p[k] for k in INDEX if k in p}; body['prefs'] = p.get('prefs', []); body['script'] = js
+        if 'languages' in p: body['languages'] = p['languages']
         data = json.dumps(body, ensure_ascii=False, indent=1).encode('utf-8')
         rel = f'packages/{p["id"]}-{p["version"]}.json'; open(os.path.join(a.out, rel), 'wb').write(data)
         e = {k: p[k] for k in INDEX if k in p}; e['file'] = rel; e['sha256'] = hashlib.sha256(data).hexdigest()

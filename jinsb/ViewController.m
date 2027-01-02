@@ -103,12 +103,14 @@ static BOOL g_unasked;       // the injection that begins now was started by Kee
 }
 @end
 
+void jinsb_respring(UIViewController *host) { settled(); keep_stopping(); respring_present(host); }        // (also from the SDKShift tab)
+
 @implementation MainViewController { UITextView *_tv; BOOL _busy; void (^_done)(void); }
 + (instancetype)shared { static MainViewController *c; static dispatch_once_t once; dispatch_once(&once, ^{ c = [self new]; }); return c; }
 - (BOOL)busy { return _busy; }
 - (void)injectThen:(void (^)(void))done { void (^before)(void) = _done; _done = ^{ if (before) before(); done(); }; [self inject]; }       // (with one already running: called when that one is through)
 - (void)viewDidLoad {
-    [super viewDidLoad]; self.title = @"jinsb"; self.view.backgroundColor = UIColor.systemBackgroundColor;
+    [super viewDidLoad]; self.title = @"jinsb-Duo"; self.view.backgroundColor = UIColor.systemBackgroundColor;
     _tv = [[UITextView alloc] initWithFrame:self.view.bounds]; _tv.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _tv.editable = NO; _tv.font = [UIFont monospacedSystemFontOfSize:10 weight:UIFontWeightRegular]; [self.view addSubview:_tv];
     self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"gearshape"] style:UIBarButtonItemStylePlain target:self action:@selector(openSettings)];
@@ -152,7 +154,7 @@ static BOOL g_unasked;       // the injection that begins now was started by Kee
 - (void)openSettings { [self.navigationController pushViewController:[JinsbSettingsViewController new] animated:YES]; }
 - (void)refresh { NSString *t = app_log_text(); if (t.length > 60000) t = [t substringFromIndex:t.length - 60000]; _tv.text = t; [_tv scrollRangeToVisible:NSMakeRange(_tv.text.length, 0)]; }
 // (the respring can take the app down before the system has written a setting changed a moment ago)
-- (void)respring { settled(); keep_stopping(); respring_present(self); }
+- (void)respring { jinsb_respring(self); }
 - (void)viewDidAppear:(BOOL)animated { [super viewDidAppear:animated]; keep_still_here(); }
 - (void)alert:(NSString *)title text:(NSString *)text action:(UIAlertAction *)action {
     UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:text preferredStyle:UIAlertControllerStyleAlert];

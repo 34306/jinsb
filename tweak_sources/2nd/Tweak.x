@@ -7,6 +7,7 @@ static NSString *date = @"E dd/MM/yyyy";
 static CGFloat fontSize1 = 15.0;
 static CGFloat fontSize2 = 8.0;
 static CGFloat timeWeight = 0.3;         // UIFontWeightSemibold
+static BOOL boldText = YES;              // "Bold text" setting: both lines bold
 
 // Weak references to time views for refresh
 static NSHashTable *trackedTimeViews = nil;
@@ -27,6 +28,8 @@ static void loadSettings(void) {
         case 3: timeWeight = UIFontWeightBold; break;
         default: timeWeight = UIFontWeightSemibold; break;
     }
+    boldText = rl_pref_bool("2nd", "bold");
+    if (boldText) timeWeight = UIFontWeightBold;
 }
 #else
 static void loadSettings(void) {}
@@ -46,7 +49,7 @@ static NSAttributedString *buildTimeString(void) {
     NSDateFormatter *formatter2 = [[NSDateFormatter alloc] init];
     [formatter2 setDateFormat:date];
     [formatter2 setLocale:[NSLocale autoupdatingCurrentLocale]];
-    UIFont *font2 = [UIFont systemFontOfSize:fontSize2 weight:UIFontWeightRegular];
+    UIFont *font2 = [UIFont systemFontOfSize:fontSize2 weight:boldText ? UIFontWeightBold : UIFontWeightRegular];
     [finalString appendAttributedString:[[NSAttributedString alloc] initWithString:[formatter2 stringFromDate:[NSDate date]] attributes:@{NSFontAttributeName: font2}]];
 
     return finalString;

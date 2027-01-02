@@ -64,10 +64,18 @@ To look around in an app, launch jinsb with `inject cmd` and write these lines i
 `apps` (the bundle ids), `enter <bundle id>`, `app <code>` (JavaScript in that app), `apphooks` (calls and time per
 hook). `cls("Name")._shortMethodDescription()` lists the methods of a class, `obj._ivarDescription()` its variables.
 
+## languages.json
+
+Optional, beside `package.json`: `[{ "name": "Deutsch", "code": "de", "strings": { "A switch": "Ein Schalter" } }, ...]`, with the texts of
+`package.json` (titles, options, notes, the description) as keys. The settings of the tweak then begin with a choice of the language,
+English at first. Without this file the texts are shown as they are.
+
 ## package.json
 
 `id` (letters, digits, `.`, `-`, `_`; it never changes), `name`, `version`, and optionally `author`,
 `description`, `section`, `prefs`, and `only`: `"duo"` for a tweak made for the iPhone Duo, `"bar"` for one made
 for every other device (the app offers it only there; without `only` it is for all). In a script, `device.duo`
 says which kind it runs on. A setting is `{ "key", "title", "kind", "default" }` with `kind` one of
-`switch`, `slider` (`min`, `max`, `step`), `text`, `choice` (`options`), `note` (only `title`).
+`switch`, `slider` (`min`, `max`, `step`), `text`, `choice` (`options`), `note` (only `title`), `link` (only `title` and
+`url`, https; an older jinsb leaves the row out). The settings end with a section "Author": `author` and the links. A `note` with
+`"older": true` shows only in a jinsb that does not have this section.

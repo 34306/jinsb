@@ -45,6 +45,7 @@ void rl_when_app_gone(id target, SEL selector, NSUInteger argument);
 @interface ScriptTweak : NSObject
 @property (nonatomic, copy) NSString *identifier;
 @property (nonatomic, strong) JSContext *context;
+@property (nonatomic, copy) NSString *source;            // the script it was started with
 @property (nonatomic) BOOL active;
 @property (nonatomic, strong) NSMutableArray *fixed;     // methods answered by a constant (always())
 @property (nonatomic, strong) NSMutableArray *keep;      // hook records
@@ -422,11 +423,16 @@ static ScriptTweak *make_tweak(NSString *identifier) {
     return tw;
 }
 
+// What the script changed by itself is put back (off) or applied again (on).
+static void tell_switch(ScriptTweak *tw, BOOL active) {
+    for (ScriptFixed *f in tw.fixed) fixed_apply(tw, f);
+    if (g_rl_ready) for (JSValue *fn in [tw.switches copy]) run_guarded(tw, @"onSwitch", ^{ [fn callWithArguments:@[@(active)]]; });
+}
 static BOOL start(NSString *identifier, NSString *script) {
     once(); if (!g_rl_ready || !script.length) return NO;
     @synchronized (gTweaks) { if (gTweaks[identifier]) { gTweaks[identifier].active = YES; return YES; } }
     if (rl_resident_wanted() && rl_resident_start(identifier, script)) return YES;      // it lives in the target from now on (Resident.m)
-    ScriptTweak *tw = make_tweak(identifier); @synchronized (gTweaks) { gTweaks[identifier] = tw; }
+    ScriptTweak *tw = make_tweak(identifier); tw.source = script; @synchronized (gTweaks) { gTweaks[identifier] = tw; }
     void (^run)(void) = ^{ run_guarded(tw, @"start", ^{ [tw.context evaluateScript:script withSourceURL:[NSURL URLWithString:[NSString stringWithFormat:@"jinsb://%@/tweak.js", identifier]]]; }); };
     if (rl_on_tweak_thread()) run(); else dispatch_sync(rl_tweak_queue(), run);
     rl_log(@"[JS %@] started", identifier);
@@ -466,13 +472,29 @@ void script_set_active(NSString *identifier, BOOL active) {
     ScriptTweak *tw; @synchronized (gTweaks) { tw = gTweaks[identifier]; }
     if (tw) {
         if (tw.active == active) return;
+#ifndef RL_APP_ENGINE
+        // jinsb-Duo: on again after an update: with the script as it is installed now, as above
+        NSString *now = active ? sources_installed_package(identifier)[@"script"] : nil;
+        if (now.length && tw.source && ![now isEqualToString:tw.source]) { dispatch_async(rl_tweak_queue(), ^{ @autoreleasepool { script_renew(identifier); } }); return; }
+#endif
         tw.active = active; rl_log(@"[JS %@] %@", identifier, active ? @"on" : @"off (its hooks pass the calls on)");
-        // the script puts back what it changed (off) or applies it again (on)
-        void (^tell)(void) = ^{ for (ScriptFixed *f in tw.fixed) fixed_apply(tw, f); if (g_rl_ready) for (JSValue *fn in [tw.switches copy]) run_guarded(tw, @"onSwitch", ^{ [fn callWithArguments:@[@(active)]]; }); };
+        void (^tell)(void) = ^{ tell_switch(tw, active); };
         if (rl_on_tweak_thread()) tell(); else dispatch_async(rl_tweak_queue(), tell);
     }
     else if (active) script_start(identifier);
 }
+#ifndef RL_APP_ENGINE        // (this file is compiled once more for every app engine)
+static NSMutableArray<ScriptTweak *> *gRetired;      // (their hooks stay in place and pass the calls on, so what the hooks point to has to stay too)
+BOOL script_renew(NSString *identifier) {           // on the tweak queue
+    once(); if (!g_rl_ready) return NO; NSDictionary *p = sources_installed_package(identifier); NSString *script = p[@"script"];
+    if (!script.length || !for_this_target(p) || !rl_device_fits(p[@"only"])) return NO;
+    if (rl_resident_has(identifier)) return rl_resident_start(identifier, script) || start(identifier, script);       // (the engine there ends the old version first)
+    ScriptTweak *old; @synchronized (gTweaks) { old = gTweaks[identifier]; } if (!old) return start(identifier, script);
+    if (old.active) { old.active = NO; tell_switch(old, NO); }
+    @synchronized (gTweaks) { if (!gRetired) gRetired = [NSMutableArray array]; [gRetired addObject:old]; [gTweaks removeObjectForKey:identifier]; }
+    rl_log(@"[JS %@] the old version has ended", identifier); return start(identifier, script);
+}
+#endif
 BOOL script_is_running(NSString *identifier) { once(); if (rl_resident_has(identifier)) return rl_resident_is_active(identifier); @synchronized (gTweaks) { return gTweaks[identifier].active; } }
 
 NSString *script_eval(NSString *code) {

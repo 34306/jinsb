@@ -8,6 +8,8 @@
 
 NSString *const SourcesChanged = @"SourcesChanged";
 NSString *const kDefaultSourceURL = @"jinsb://default";
+// jinsb-Duo: in the list from the start, for updates of the tweaks between two versions of the app. Removed by the user, it stays away.
+static NSString *const kDuoSourceURL = @"https://raw.githubusercontent.com/beinglida/jinsb-tweaks-Sheldon/main/repo/repo.json";
 static const NSUInteger kMaxIndex = 8 * 1024 * 1024, kMaxPackage = 2 * 1024 * 1024;
 
 static NSString *folder(NSString *name) {
@@ -57,10 +59,14 @@ static void save_list(void) {
 static void load(void) {
     static dispatch_once_t once; dispatch_once(&once, ^{
         gLock = [NSObject new]; gSources = [NSMutableArray array];
-        NSMutableDictionary *own = [@{ @"url": kDefaultSourceURL, @"name": @"jinsb", @"packages": @[] } mutableCopy];
+        NSMutableDictionary *own = [@{ @"url": kDefaultSourceURL, @"name": @"jinsb-Duo", @"packages": @[] } mutableCopy];
         apply_index(own, [NSData dataWithContentsOfFile:[NSBundle.mainBundle pathForResource:@"default_source" ofType:@"json"] ?: @""]);
         [gSources addObject:own];
-        for (NSString *url in [NSUserDefaults.standardUserDefaults arrayForKey:@"sources"]) {
+        NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+        if (![d boolForKey:@"duoSourceGiven"]) { NSArray *urls = [d arrayForKey:@"sources"] ?: @[];
+            if (![urls containsObject:kDuoSourceURL]) [d setObject:[@[kDuoSourceURL] arrayByAddingObjectsFromArray:urls] forKey:@"sources"];
+            [d setBool:YES forKey:@"duoSourceGiven"]; }
+        for (NSString *url in [d arrayForKey:@"sources"]) {
             if (![url isKindOfClass:NSString.class]) continue;
             NSMutableDictionary *s = [@{ @"url": url, @"name": url, @"packages": @[] } mutableCopy];
             apply_index(s, [NSData dataWithContentsOfFile:cache_path(url)]);        // what the last fetch gave
@@ -124,16 +130,22 @@ NSComparisonResult sources_compare_versions(NSString *a, NSString *b);
 static NSString *installed_path(NSString *identifier) { return [folder(@"installed") stringByAppendingPathComponent:[identifier stringByAppendingString:@".json"]]; }
 NSDictionary *sources_installed_package(NSString *identifier) {
     if (!valid_id(identifier)) return nil;
-    NSData *d = [NSData dataWithContentsOfFile:installed_path(identifier)]; NSDictionary *p = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
-    return [p isKindOfClass:NSDictionary.class] && [text(p[@"id"]) isEqualToString:identifier] && text(p[@"script"]) ? p : nil;
+    // (the last one is kept while its file stays the same: a page of settings asks for it once per text)
+    static NSDictionary *last; static NSString *lastPath; static NSDate *lastDate; static unsigned long long lastSize; static NSObject *lock; static dispatch_once_t once; dispatch_once(&once, ^{ lock = [NSObject new]; });
+    NSString *path = installed_path(identifier); NSDictionary *at = [NSFileManager.defaultManager attributesOfItemAtPath:path error:nil]; if (!at) return nil;
+    @synchronized (lock) { if (last && [lastPath isEqualToString:path] && [lastDate isEqual:at.fileModificationDate] && lastSize == at.fileSize) return last; }
+    NSData *d = [NSData dataWithContentsOfFile:path]; NSDictionary *p = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+    if (![p isKindOfClass:NSDictionary.class] || ![text(p[@"id"]) isEqualToString:identifier] || !text(p[@"script"])) return nil;
+    @synchronized (lock) { last = p; lastPath = path; lastDate = at.fileModificationDate; lastSize = at.fileSize; } return p;
 }
 // The tweaks for apps that come with jinsb are there from the start: they do nothing until the user injects that app.
+// So are those with "readyMade" in their package.json (ActionButton-Duo), switched on.
 // One that the user removed stays away; one that is there gets the version of this jinsb.
 static void ready_made(void) {
     static dispatch_once_t once; dispatch_once(&once, ^{
         NSUserDefaults *d = NSUserDefaults.standardUserDefaults; NSMutableArray *given = [([d arrayForKey:@"readyMade"] ?: @[]) mutableCopy]; NSDictionary *own = sources_all().firstObject;
         for (NSDictionary *p in own[@"packages"]) {
-            NSString *identifier = text(p[@"id"]); if (!text(p[@"app"]) || !text(p[@"script"]).length || !rl_device_fits(text(p[@"only"]))) continue;
+            NSString *identifier = text(p[@"id"]); if (!(text(p[@"app"]) || text(p[@"readyMade"]).boolValue) || !text(p[@"script"]).length || !rl_device_fits(text(p[@"only"]))) continue;
             NSDictionary *have = sources_installed_package(identifier); BOOL first = ![given containsObject:identifier];
             if (have ? sources_compare_versions(p[@"version"], text(have[@"version"])) != NSOrderedDescending : !first) { if (first) [given addObject:identifier]; continue; }
             NSMutableDictionary *m = [p mutableCopy]; m[@"installed"] = @(NSDate.date.timeIntervalSince1970);
@@ -169,7 +181,11 @@ void sources_install(NSDictionary *package, void (^done)(NSString *error)) {
         NSData *json = [NSJSONSerialization dataWithJSONObject:m options:0 error:nil];
         if (!json || ![json writeToFile:installed_path(identifier) atomically:YES]) { finish(T(@"The package could not be saved.")); return; }
         rl_tweak_set(identifier, YES); rl_log(@"[SOURCES] installed %@ %@", identifier, m[@"version"]);
-        if (g_rl_ready) dispatch_async(rl_tweak_queue(), ^{ if (!tweak_script_is_running(identifier)) tweak_script_set_active(identifier, YES); });
+        if (g_rl_ready) dispatch_async(rl_tweak_queue(), ^{ @autoreleasepool {
+            if (!tweak_script_is_running(identifier)) tweak_script_set_active(identifier, YES);
+            else if (!text(m[@"app"]).length && script_renew(identifier)) rl_log(@"[SOURCES] %@ %@ runs now in place of the old version", identifier, m[@"version"]);
+            else rl_log(@"[SOURCES] the old version of %@ runs until jinsb is started again", identifier); } });
+        else rl_log(@"[SOURCES] %@ %@ runs from the next Inject on", identifier, m[@"version"]);
         finish(nil);
     };
     if (text(package[@"script"]).length) { store(package); return; }
@@ -205,15 +221,27 @@ void sources_icon(NSDictionary *item, void (^done)(UIImage *)) {
 }
 
 // ---------------- settings ----------------
+static NSArray<NSDictionary *> *languages_of(NSDictionary *package) {
+    if (![package[@"languages"] isKindOfClass:NSArray.class]) return nil; NSMutableArray *a = [NSMutableArray array];
+    for (NSDictionary *l in package[@"languages"]) if ([l isKindOfClass:NSDictionary.class] && text(l[@"name"]).length && [l[@"strings"] isKindOfClass:NSDictionary.class]) [a addObject:l];
+    return a.count ? a : nil;
+}
+NSString *sources_text(NSDictionary *package, NSString *s) {
+    NSArray<NSDictionary *> *languages = languages_of(package); if (!languages || !s) return nil; NSString *now = text(prefs_get(text(package[@"id"]), @"language"));
+    for (NSDictionary *l in languages) if ([text(l[@"name"]) isEqualToString:now]) return text(l[@"strings"][s]) ?: s;
+    return s;
+}
 NSArray<NSDictionary *> *sources_prefs_schema(NSString *identifier) {
     NSArray *rows = sources_installed_package(identifier)[@"prefs"]; if (![rows isKindOfClass:NSArray.class] || !rows.count) return nil;
-    NSDictionary *kinds = @{ @"switch": @(PrefSwitch), @"slider": @(PrefSlider), @"text": @(PrefText), @"choice": @(PrefChoice), @"note": @(PrefNote) };
-    NSMutableArray *out = [NSMutableArray array];
+    NSDictionary *kinds = @{ @"switch": @(PrefSwitch), @"slider": @(PrefSlider), @"text": @(PrefText), @"choice": @(PrefChoice), @"note": @(PrefNote), @"link": @(PrefLink) };
+    NSMutableArray *out = [NSMutableArray array]; NSArray<NSDictionary *> *languages = languages_of(sources_installed_package(identifier));
+    if (languages) { NSMutableArray *names = [NSMutableArray arrayWithObject:@"English"]; for (NSDictionary *l in languages) [names addObject:text(l[@"name"])];
+        [out addObject:@{ @"key": @"language", @"title": @"Language", @"kind": @(PrefChoice), @"default": @"English", @"options": names }]; }
     for (NSDictionary *r in rows) {
-        if (![r isKindOfClass:NSDictionary.class]) continue;
+        if (![r isKindOfClass:NSDictionary.class] || text(r[@"older"]).boolValue) continue;      // "older": only for a jinsb that shows no author and no links
         NSNumber *kind = kinds[text(r[@"kind"]) ?: @""]; NSString *title = text(r[@"title"]) ?: text(r[@"key"]); if (!kind || !title) continue;
         NSMutableDictionary *m = [@{ @"key": text(r[@"key"]) ?: @"", @"title": title, @"kind": kind } mutableCopy];
-        if (kind.integerValue != PrefNote && ![m[@"key"] length]) continue;
+        if (kind.integerValue != PrefNote && kind.integerValue != PrefLink && ![m[@"key"] length]) continue;
         id def = r[@"default"];
         switch ((PrefKind)kind.integerValue) {
             case PrefSwitch: m[@"default"] = @([def respondsToSelector:@selector(boolValue)] && [def boolValue]); break;
@@ -224,6 +252,7 @@ NSArray<NSDictionary *> *sources_prefs_schema(NSString *identifier) {
             case PrefChoice: { NSMutableArray *options = [NSMutableArray array]; if ([r[@"options"] isKindOfClass:NSArray.class]) for (id o in r[@"options"]) if (text(o)) [options addObject:text(o)];
                 if (!options.count) continue; m[@"options"] = options; m[@"default"] = text(def) && [options containsObject:text(def)] ? text(def) : options[0]; break; }
             case PrefNote: m[@"default"] = @""; break;
+            case PrefLink: { NSString *url = text(r[@"url"]); if (![url.lowercaseString hasPrefix:@"https://"] || ![NSURL URLWithString:url]) continue; m[@"key"] = @""; m[@"default"] = @""; m[@"url"] = url; break; }
         }
         [out addObject:m];
     }

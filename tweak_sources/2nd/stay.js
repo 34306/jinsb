@@ -11,11 +11,12 @@ let theirs = "", style = null, shown = "", minute = -1;      // what the status 
 const size = (key, other) => { const n = Number(pref(key)); return n >= 4 ? n : other; };
 const line = (text, points, weight) => cls("NSAttributedString").alloc().initWithString_attributes_(text, { NSFont: cls("UIFont").systemFontOfSize_weight_(points, weight) });
 function build() {
-  const now = cls("NSDate").date(), both = cls("NSMutableAttributedString").alloc().init(), weight = WEIGHTS[pref("timeWeight")];
+  const now = cls("NSDate").date(), both = cls("NSMutableAttributedString").alloc().init(), bold = pref("bold") !== false;
+  const weight = bold ? 0.4 : WEIGHTS[pref("timeWeight")];           // 0.4 = UIFontWeightBold
   time.setDateFormat_(pref("timeFormat") || "HH:mm"); day.setDateFormat_(pref("dateFormat") || "E dd/MM/yyyy");
   both.appendAttributedString_(line(time.stringFromDate_(now), size("timeSize", 15), weight === undefined ? 0.3 : weight));
   both.appendAttributedString_(cls("NSAttributedString").alloc().initWithString_("\n"));
-  both.appendAttributedString_(line(day.stringFromDate_(now), size("dateSize", 8), 0)); return both;
+  both.appendAttributedString_(line(day.stringFromDate_(now), size("dateSize", 8), bold ? 0.4 : 0)); return both;
 }
 function show(view, text) { view.setTextAlignment_(1); view.setNumberOfLines_(2); view.setAttributedText_(text || build()); clocks.addObject_(view); }
 function adopt() { for (const view of views(VIEW)) { const text = view.text(); if (isClock(text)) { theirs = text; show(view); } } }        // the clocks on screen
