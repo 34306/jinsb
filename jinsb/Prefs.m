@@ -40,7 +40,6 @@ static NSDictionary<NSString *, NSArray<NSDictionary *> *> *Schema(void) {
             SL(@"timeSize", @"Time size", 15, 8, 24, 0.5),
             SL(@"dateSize", @"Date size", 8, 5, 16, 0.5),
             CH(@"timeWeight", @"Time weight", @"Semibold", @"Regular", @"Medium", @"Semibold", @"Bold"),
-            SW(@"bold", @"Bold text", YES),
             NOTE(@"Formats use the Unicode date patterns: HH:mm, h:mm a, E dd/MM/yyyy, EEEE d MMM, ..."),
         ],
         @"NetHUD": @[
@@ -170,6 +169,16 @@ void prefs_set(NSString *tweak, NSString *key, id value) {
 void prefs_reset(NSString *tweak) {
     for (NSDictionary *r in prefs_schema(tweak)) if ([r[@"key"] length]) [NSUserDefaults.standardUserDefaults removeObjectForKey:store_key(tweak, r[@"key"])];
     notify(tweak);
+}
+
+NSArray<NSDictionary *> *prefs_switches(void) {
+    NSMutableArray *a = [NSMutableArray array];
+    void (^add)(NSString *, NSString *) = ^(NSString *tweak, NSString *name) {
+        for (NSDictionary *r in prefs_schema(tweak)) if ([r[@"kind"] integerValue] == PrefSwitch && [r[@"key"] length]) [a addObject:@{ @"tweak": tweak, @"name": name, @"key": r[@"key"], @"title": T(r[@"title"]) }];
+    };
+    for (NSString *t in rl_tweak_names()) if (rl_tweak_on(t)) add(t, t);
+    for (NSDictionary *p in sources_installed()) if (rl_device_fits(p[@"only"]) && rl_tweak_on(p[@"id"])) add(p[@"id"], p[@"name"] ?: p[@"id"]);
+    return a;
 }
 
 // ---- what a tweak asks (RLTweak.h) ----

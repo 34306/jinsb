@@ -34,10 +34,11 @@ dispatch_queue_t rl_tweak_queue(void) {
 }
 id rl_object_for_pointer(const void *remote) { return remote ? rl_import((uint64_t)remote, 1, 0) : nil; }
 int rl_on_tweak_thread(void) { return dispatch_get_specific(&g_tweak_key) != NULL; }
+static NSMutableSet *g_gone_seen;
 void rl_when_app_gone(id target, SEL sel, NSUInteger arg) {
     RLProxy *p = rl_as_proxy(target); uint64_t r = p ? p.remote : 0; if (!r || !sel) return;
-    static NSMutableSet *seen; static dispatch_once_t once; dispatch_once(&once, ^{ seen = [NSMutableSet set]; });
-    NSString *key = [NSString stringWithFormat:@"%llx %s", r, sel_getName(sel)]; @synchronized (seen) { if ([seen containsObject:key]) return; [seen addObject:key]; }
+    static dispatch_once_t once; dispatch_once(&once, ^{ g_gone_seen = [NSMutableSet set]; });
+    NSString *key = [NSString stringWithFormat:@"%llx %s", r, sel_getName(sel)]; @synchronized (g_gone_seen) { if ([g_gone_seen containsObject:key]) return; [g_gone_seen addObject:key]; }
     rl_c("objc_retain", 1, r);                // the message must find its target, whatever the tweak does with it
     rl_deadman_message(r, sel_getName(sel), arg);
 }
@@ -80,8 +81,9 @@ void rl_tweak_set(NSString *name, BOOL on) { [NSUserDefaults.standardUserDefault
 static NSMutableSet<NSString *> *gCompiled;         // the names whose constructors have run
 static BOOL stays(NSString *name) { NSString *script = rl_resident_builtin(name); return script && rl_resident_start(name, script); }
 void rl_tweak_switched(NSString *name, BOOL on) {
+    if (!on) { rl_resident_set_active(name, NO); return; }      // (also while the tweaks are still being started)
     if (!g_rl_ready || !gCompiled || !rl_tweak_fits(name) || [gCompiled containsObject:name]) return;
-    if (!on) rl_resident_set_active(name, NO); else if (!stays(name)) rl_log(@"[TWEAK] %@ starts with the next Inject", name);
+    if (!stays(name)) rl_log(@"[TWEAK] %@ starts with the next Inject", name);
 }
 
 void rl_tweaks_start(void) {
@@ -145,7 +147,11 @@ static _Thread_local void *tl_last;         // the proxy whose class was asked f
 Class rl_object_getClass(id o) {
     RLProxy *p = rl_as_proxy(o); if (!p) return object_getClass(o); tl_last = (__bridge void *)p;
     if (rl_is_tweak_class(object_getClass(o))) return object_getClass(o);        // an object of a tweak class
-    uint64_t r = p.remote; return r ? rl_local_class(rl_c("object_getClass", 1, r)) : Nil;
+    uint64_t r = p.remote; Class c = r ? rl_local_class(rl_c("object_getClass", 1, r)) : Nil;
+    // A pump call inside rl_local_class() may have run a hook on this thread, which can call object_getClass() on
+    // some other object and change tl_last.  Restore it: the caller is about to use the ivar of THIS object.
+    tl_last = (__bridge void *)p;
+    return c;
 }
 const char *rl_object_getClassName(id o) { return o ? rl_class_getName(rl_object_getClass(o)) : "nil"; }
 Class rl_class_getSuperclass(Class c) {
@@ -170,7 +176,7 @@ BOOL rl_class_addMethod(Class c, SEL name, IMP imp, const char *types) {
 // Tweaks read ivars as *(id *)((char *)object + ivar_getOffset(ivar)). For an object of SpringBoard the Ivar is a
 // token of ours and ivar_getOffset() fetches the value into a cell of the token and returns the distance from the
 // object (the proxy asked about last) to that cell - so that read gets the real value. Writes are not sent back.
-typedef struct { uint64_t magic, riv, roff; char name[96], type[64]; void *cell; int isobj; } rl_ivar;
+typedef struct { uint64_t magic, riv, roff; char name[128], type[1024]; void *cell; int isobj; } rl_ivar;
 #define IV_MAGIC 0x524c497661724c52ull
 static NSMutableDictionary *g_toks;
 static rl_ivar *tok_of(Ivar v) { if (!v) return NULL; __block rl_ivar *t = NULL; @synchronized (g_toks) { if (g_toks[@((uint64_t)(void *)v)]) t = (rl_ivar *)(void *)v; } return t && t->magic == IV_MAGIC ? t : NULL; }
@@ -181,12 +187,16 @@ static Ivar tok_for(uint64_t riv) {
     strlcpy(t->name, rl_string(rl_c("ivar_getName", 1, riv)).UTF8String ?: "", sizeof t->name); strlcpy(t->type, rl_string(rl_c("ivar_getTypeEncoding", 1, riv)).UTF8String ?: "", sizeof t->type); t->isobj = t->type[0] == '@';
     @synchronized (g_toks) { g_toks[@((uint64_t)(void *)t)] = @YES; } return (Ivar)(void *)t;
 }
+static NSMutableDictionary *g_ivar_seen;
 Ivar rl_class_getInstanceVariable(Class c, const char *name) {
     RLProxy *p = rl_as_proxy((id)c); if (!p) return c && name ? class_getInstanceVariable(c, name) : NULL;
-    uint64_t rc = p.remote; if (!rc || !name) return NULL;
-    static NSMutableDictionary *seen; static dispatch_once_t once; dispatch_once(&once, ^{ seen = [NSMutableDictionary dictionary]; }); NSString *key = [NSString stringWithFormat:@"%llx %s", rc, name]; NSNumber *have;
-    @synchronized (seen) { have = seen[key]; } if (have) return (Ivar)(void *)have.unsignedLongLongValue;             // asked before (also: "has no such ivar")
-    Ivar v = tok_for(rl_c("class_getInstanceVariable", 2, rc, rl_cstr(name))); @synchronized (seen) { seen[key] = @((uint64_t)(void *)v); } return v;
+    // Whatever pumps inside here may run hooks that call object_getClass() on another object; keep tl_last pointing
+    // at the object whose ivar the caller is resolving.
+    void *saved = tl_last;
+    uint64_t rc = p.remote; if (!rc || !name) { tl_last = saved; return NULL; }
+    static dispatch_once_t once; dispatch_once(&once, ^{ g_ivar_seen = [NSMutableDictionary dictionary]; }); NSString *key = [NSString stringWithFormat:@"%llx %s", rc, name]; NSNumber *have;
+    @synchronized (g_ivar_seen) { have = g_ivar_seen[key]; } if (have) { tl_last = saved; return (Ivar)(void *)have.unsignedLongLongValue; }             // asked before (also: "has no such ivar")
+    Ivar v = tok_for(rl_c("class_getInstanceVariable", 2, rc, rl_cstr(name))); @synchronized (g_ivar_seen) { g_ivar_seen[key] = @((uint64_t)(void *)v); } tl_last = saved; return v;
 }
 Ivar *rl_class_copyIvarList(Class c, unsigned int *count) {
     RLProxy *p = rl_as_proxy((id)c); if (!p) return class_copyIvarList(c, count);
@@ -198,7 +208,8 @@ const char *rl_ivar_getName(Ivar v) { rl_ivar *t = tok_of(v); return t ? t->name
 const char *rl_ivar_getTypeEncoding(Ivar v) { rl_ivar *t = tok_of(v); return t ? t->type : v ? ivar_getTypeEncoding(v) : NULL; }
 id rl_object_getIvar(id o, Ivar v) {
     rl_ivar *t = tok_of(v); RLProxy *p = rl_as_proxy(o); if (!t || !p) return t ? nil : object_getIvar(o, v);
-    return t->isobj ? rl_import(c_retained("object_getIvar", p.remote, t->riv), 0, 1) : nil;
+    uint64_t r = p.remote;
+    return (t->isobj && r) ? rl_import(c_retained("object_getIvar", r, t->riv), 0, 1) : nil;
 }
 ptrdiff_t rl_ivar_getOffset(Ivar v) {
     rl_ivar *t = tok_of(v); if (!t) return v ? ivar_getOffset(v) : 0;
@@ -221,6 +232,18 @@ int rl_ivar_bytes(id o, const char *name, void *buf, size_t size, int write) {
     uint64_t off = rl_c("ivar_getOffset", 1, riv), isize = rl_c("class_getInstanceSize", 1, rc), t; void *l = rl_scratch(size, &t);
     if (off < 8 || off + size > isize) { rl_log(@"[TWEAK] MSHookIvar: %s (%zu bytes at %llu) does not fit the object (%llu bytes) - left alone", name, size, off, isize); return -1; }
     if (write) { memcpy(l, buf, size); rl_c("memcpy", 3, r + off, t, (uint64_t)size); } else { rl_c("memcpy", 3, t, r + off, (uint64_t)size); memcpy(buf, l, size); }
+    return 0;
+}
+
+int rl_setIvarObject(id o, const char *name, id value) {
+    RLProxy *p = rl_as_proxy(o); if (!p || !p.remote || !name) return -1;
+    uint64_t r = p.remote;
+    uint64_t rc = rl_c("object_getClass", 1, r);
+    uint64_t riv = rc ? rl_c("class_getInstanceVariable", 2, rc, rl_cstr(name)) : 0;
+    if (!riv) return -2;
+    uint64_t v = 0; RLProxy *vp = rl_as_proxy(value); if (vp) v = vp.remote;
+    if (v) rl_c("objc_retain", 1, v);
+    rl_c("object_setIvar", 3, r, riv, v);
     return 0;
 }
 
@@ -302,4 +325,17 @@ static void swizzle_file_readers(void) {
     static dispatch_once_t once; dispatch_once(&once, ^{
         swizzle_one(NSDictionary.class, "NSDictionary", @selector(dictionaryWithContentsOfFile:)); swizzle_one(NSArray.class, "NSArray", @selector(arrayWithContentsOfFile:));
         swizzle_one(NSData.class, "NSData", @selector(dataWithContentsOfFile:)); });
+}
+
+void rl_tweakrt_reset(void) {
+    if (g_gone_seen) @synchronized (g_gone_seen) { [g_gone_seen removeAllObjects]; }
+    if (g_ivar_seen) @synchronized (g_ivar_seen) { [g_ivar_seen removeAllObjects]; }
+    if (g_toks) @synchronized (g_toks) {
+        for (NSNumber *k in g_toks) { rl_ivar *t = (rl_ivar *)(void *)k.unsignedLongLongValue; if (t->isobj && t->cell) CFRelease(t->cell); free(t); }
+        [g_toks removeAllObjects];
+    }
+    @synchronized (RLProxy.class) {
+        for (NSNumber *k in g_meths) free((void *)k.unsignedLongLongValue);
+        [g_meths removeAllObjects];
+    }
 }

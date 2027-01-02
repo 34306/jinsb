@@ -37,6 +37,7 @@
     if ([NSProcessInfo.processInfo.arguments containsObject:@"tab=sdkshift"]) tabs.selectedIndex = 4;
     self.window.rootViewController = tabs;
     [log.viewControllers.firstObject loadViewIfNeeded];      // the log's controller reads the launch arguments, whichever tab is in front
+    [sources.viewControllers.firstObject loadViewIfNeeded];  // it looks for updates and puts their number on its tab
 }
 
 

@@ -25,7 +25,7 @@
 //  * An Objective-C exception must not reach its frames: that would end the target.
 (function (G) {
 'use strict';
-const { NSInvocation: Inv, NSMethodSignature: Sig, TMLBlock: Blk } = G, ROUTER = G.__role === 'router', mem = G.__memory, BASE = G.__address, SIZE = mem.byteLength;
+const { NSInvocation: Inv, NSMethodSignature: Sig, TMLBlock: Blk } = G, ROUTER = G.__role === 'router', mem = G.__memory, BASE = G.__address, NOTE = mem.byteLength - 0x4000, SIZE = NOTE;      // (the last page is the record of the last call, see note())
 const u64 = new BigUint64Array(mem), bytes = new Uint8Array(mem), view = new DataView(mem), DLSYM = u64[0], INVOKE = u64[1], OTHER = u64[2], A = at => BigInt(BASE + at), BLOCKS = new Set();
 const lines = [], say = (who, s) => { lines.push('[JS ' + who + '] ' + s); if (lines.length > 400) lines.shift(); };
 
@@ -236,6 +236,12 @@ function selectorFor(p, name, n) {
   return pick(work, 0, n - 1) || work;
 }
 const chosen = new Map();
+// Which tweak sends which message, for the case that SpringBoard ends during it: the last page of the memory is a file that
+// jinsb reads later (LastCall.h: busy, pid, boot, who at 16, what at 120).
+let running = '', noted = null;                  // the tweak whose code runs; what stands in the record
+const write8 = (at, s, n) => { const e = Math.min(s.length, n - 1); for (let i = 0; i < e; i++) bytes[at + i] = s.charCodeAt(i) & 127; bytes[at + e] = 0; };
+function note(now) { const was = noted; noted = now; view.setUint32(NOTE, 0, true); if (now) { write8(NOTE + 16, now[0], 104); write8(NOTE + 120, now[1], 136); view.setUint32(NOTE, 1, true); } return was; }
+const within = (tweak, fn) => { const was = running; running = tweak.id; try { return fn(); } finally { running = was; } };
 function sendTo(self, name, args) {              // self: { p, inv }
   const key = classOf(self.p) + ' ' + args.length + ' ' + name; let sel = chosen.get(key) || selectorFor(self.p, name, args.length);
   const t = methodTypes(self.p, sel); if (!t) throw new Error('no method ' + sel); chosen.set(key, sel); if (t.list.length - 3 !== args.length) throw new Error(sel + ' takes ' + (t.list.length - 3) + ' argument(s), ' + args.length + ' given');
@@ -243,7 +249,8 @@ function sendTo(self, name, args) {              // self: { p, inv }
     const inv = Inv.invocationWithMethodSignature(t.sig), ret = t.list[0], fam = family(sel); u64[s >> 3] = self.p; inv.setArgumentAtIndex(BASE + s, 0); u64[s >> 3] = SEL(sel); inv.setArgumentAtIndex(BASE + s, 1);
     for (let i = 0; i < args.length; i++) { const at = s + 16, type = t.list[i + 3], n = room(type); if (!n || n > 512) throw new Error(sel + ': type ' + type); clear(at, n); if (!fromScript(args[i], type, at, held)) throw new Error(sel + ': argument ' + (i + 1) + ' (type ' + type + ') cannot be given from a script'); inv.setArgumentAtIndex(BASE + at, i + 2); }
     if (ret[0] === '@' || ret[0] === '#') { if (fam === 2) C('objc_retain', self.p); inv.retainArguments(); }      // (init takes its receiver)
-    invoke(inv, s); if (ret[0] === 'v') return undefined; const n = room(ret); if (!n || n > 512) return null; clear(s, n); inv.getReturnValue(BASE + s);
+    if (running) { const was = note([running, sel]); try { invoke(inv, s); } finally { note(was); } } else invoke(inv, s);
+    if (ret[0] === 'v') return undefined; const n = room(ret); if (!n || n > 512) return null; clear(s, n); inv.getReturnValue(BASE + s);
     const own = fam && ret[0] === '@' ? u64[s >> 3] : 0n, r = own && (sel === 'alloc' || sel === 'allocWithZone:') ? reference({ p: own, inv }, () => '<an object without init>') : toScript(ret, s); if (own) C('objc_release', own); return r;
   } finally { give(s); letGo(held); }
 }
@@ -399,7 +406,7 @@ function runHook(rec, l, p, inv, s, kept, below) {
   };
   try {
     for (let i = 3; i < t.length; i++) { const n = room(t[i]); if (!n || n > 512) { args.push(null); continue; } clear(s + 16, n); inv.getArgumentAtIndex(BASE + s + 16, i - 1); raw[i] = bytes.slice(s + 16, s + 16 + n); args.push(toScript(t[i], s + 16)); shots[i - 3] = snapshot(args[i - 3]); }
-    value = l.fn(rec.meta ? classHandle(p) : wrap(exact(p)), orig, ...args);
+    value = within(tweak, () => l.fn(rec.meta ? classHandle(p) : wrap(exact(p)), orig, ...args));
   } catch (e) { say(tweak.id, rec.name + ': ' + e); failed = true; } over = true;
   for (const k of held) if (k.inv) kept.push(k.inv); letGo(held);
   if (called && !failed && unchanged(value, gave, gaveShot)) return; if (failed || ret[0] === 'v' || value === undefined) { if (!called && (failed || ret[0] !== 'v')) below(); return; }
@@ -475,7 +482,7 @@ function traffic() {
 }
 
 // ---------------- tweaks ----------------
-const tweaks = new Map(), attempt = (tweak, what, fn, ...args) => { try { return fn(...args); } catch (e) { say(tweak.id, what + ': ' + e); } };
+const tweaks = new Map(), attempt = (tweak, what, fn, ...args) => { try { return within(tweak, () => fn(...args)); } catch (e) { say(tweak.id, what + ': ' + e); } };
 function timer(tweak, seconds, fn, repeats) {
   const t = { stop() { if (!tweak.timers.delete(t)) return; t.handle.invalidate(); BLOCKS.delete(t.block); } }, d = seconds < 0.02 ? 0.02 : seconds;
   t.block = block(() => { if (!repeats) { tweak.timers.delete(t); BLOCKS.delete(t.block); } if (tweak.active) attempt(tweak, repeats ? 'every' : 'after', fn); return undefined; }, '@');
@@ -488,7 +495,12 @@ function ownClass(tweak, name, above, methods) {
   const nothing = constant(0); if (!nothing) throw new Error('newClass: not possible on this version of iOS'); let c = CLASS(name); const fresh = !c;
   if (fresh) { c = C('objc_allocateClassPair', CLASS(above), intern(name), 0n); if (!c) throw new Error('newClass: no class ' + name); }
   for (const sel of Object.keys(methods)) C('class_addMethod', c, SEL(sel), nothing, intern(methods[sel][0])); if (fresh) C('objc_registerClassPair', c);
-  for (const sel of Object.keys(methods)) install(tweak, lookUp(name, sel), { fn: methods[sel][1] }); return classHandle(c);
+  for (const sel of Object.keys(methods)) install(tweak, lookUp(name, sel), { fn: methods[sel][1] }); const made = classHandle(c); tweak.own.push(made); return made;
+}
+// A list keeps the number of its rows, and iOS ends the process when it then gets no cell for one of them (0, from the class of a tweak
+// that is off): such a list asks for the number again, and has no rows (#145).
+function emptyLists(tweak) {
+  if (tweak.own.length) for (const v of [...views('UITableView'), ...views('UICollectionView')]) { const d = v.dataSource(); if (d && tweak.own.some(c => d.isKindOfClass_(c))) v.reloadData(); }
 }
 function posted(tweak, name, fn) {               // told of a Darwin notification, on the main queue. (The block gets a number, the token: with the pattern "@" it would be taken for an object)
   const s = take(); let token = 0n; try { clear(s, 8);
@@ -506,7 +518,8 @@ function functionsFor(tweak) {
       if (!Number.isInteger(one.arg) || one.arg < 0 || (types(text(C('method_getTypeEncoding', f.method)))[one.arg + 3] || '')[0] !== '@') { say(id, 'filter: ' + f.title + ' has no object as argument ' + n); return () => {}; }
       try { const k = keep(String(format)); one.test = mo(CLASS('NSPredicate'), 'predicateWithFormat:', k.p); C('objc_retain', one.test.p); } catch (e) { say(id, 'filter: ' + e); return () => {}; } install(tweak, f, one); return on => { if (one.on === !!on) return; one.on = !!on; if (tweaks.get(id) === tweak) inform(one.rec); }; },
     views: name => views(String(name)), after: (s, fn) => { timer(tweak, Number(s), fn, false); }, every: (s, fn) => timer(tweak, Number(s), fn, true),
-    pref: key => { const v = tweak.prefs[key]; return v === undefined ? null : v; }, onPrefs: fn => { tweak.onPrefs.push(fn); }, onSwitch: fn => { tweak.onSwitch.push(fn); },
+    pref: key => { const v = tweak.prefs[key]; return v === undefined ? null : v; }, setPref: (key, v) => { change(tweak, String(key), v); },
+    onPrefs: fn => { tweak.onPrefs.push(fn); }, onSwitch: fn => { tweak.onSwitch.push(fn); },
     whenGone: () => {},                          // (nothing goes away: this engine ends with the target)
     traffic, post: name => { C('notify_post', intern(String(name))); },
     quit: why => { say(id, 'ends here: ' + why); stop(id); },      // for the tweaks of jinsb itself: a setting asks for what only the compiled one can do; the next Inject starts that
@@ -521,29 +534,45 @@ function functionsFor(tweak) {
 function scopeFor(api) {
   return new Proxy(Object.create(null), { has: (t, k) => typeof k === 'string' && k !== '__code' && (k in t || k in api || !(k in G)), get: (t, k) => typeof k !== 'string' ? undefined : k in t ? t[k] : api[k], set: (t, k, v) => { t[k] = v; return true; } });
 }
-const make = (id, prefs, source) => ({ id, active: true, prefs: JSON.parse(prefs), source, onPrefs: [], onSwitch: [], timers: new Set() });
-function start(id, prefs, source) {              // both texts as they are
+const make = (id, prefs, source) => ({ id, active: true, prefs: JSON.parse(prefs), source, onPrefs: [], onSwitch: [], own: [], timers: new Set(), changed: new Map(), told: false });
+let coming = null;                               // a large script comes in parts, one script at a time: what is left of another one goes
+function part(id, n, text) {
+  if (n === '0') coming = { id, parts: [] }; if (!coming || coming.id !== id || coming.parts.length !== Number(n)) { coming = null; return 'not expected'; }
+  coming.parts.push(text); return 'ok';
+}
+function start(id, prefs, source, length) {      // both texts as they are. With a length the source is what came in parts
+  if (length !== undefined) { const c = coming; coming = null; source = c && c.id === id ? c.parts.join('') : ''; if (source.length !== Number(length)) return 'failed: not complete'; }
   let tweak = tweaks.get(id); if (tweak && tweak.source === source) { setPrefs(id, prefs); setActive(id, true); return 'here already'; }
   if (tweak) stop(id);                           // another version of it
   tweak = make(id, prefs, source); tweaks.set(id, tweak);
-  try { new Function('__scope', 'with (__scope) {' + source + '\n}\n//# sourceURL=jinsb://' + id + '/tweak.js')(scopeFor(functionsFor(tweak))); return 'started'; } catch (e) { say(id, 'start: ' + e); stop(id); return 'failed: ' + e; }       // (nothing of it stays: another engine takes it)
+  try { within(tweak, () => new Function('__scope', 'with (__scope) {' + source + '\n}\n//# sourceURL=jinsb://' + id + '/tweak.js')(scopeFor(functionsFor(tweak)))); return 'started'; } catch (e) { say(id, 'start: ' + e); stop(id); return 'failed: ' + e; }       // (nothing of it stays: another engine takes it)
 }
 const touched = t => [...hooks.values()].filter(r => r.layers.some(l => l.tweak === t) || r.fixed.some(x => x.tweak === t));
-function setPrefs(id, prefs) { const t = tweaks.get(id); if (!t || JSON.stringify(t.prefs) === prefs) return; t.prefs = JSON.parse(prefs); if (t.active) for (const fn of t.onPrefs) attempt(t, 'onPrefs', fn); }
-function setActive(id, on) { const t = tweaks.get(id); if (!t || t.active === !!on) return; t.active = !!on; touched(t).forEach(refresh); for (const fn of t.onSwitch) attempt(t, 'onSwitch', fn, t.active); }
+// setPref(): the settings are jinsb's, which may be closed. A change counts here at once, and jinsb takes it over when it asks
+// (changes()). Until then the old value may come from there again: it does not undo the change, a value the user has chosen does.
+function change(t, key, v) {
+  if (!/^(string|number|boolean)$/.test(typeof v) || v !== v || Math.abs(v) === Infinity) { say(t.id, 'setPref: a text, a number or true/false is needed'); return; }
+  if (key[0] === '_' || !(key in t.prefs)) { say(t.id, 'setPref: no such setting'); return; } if (t.prefs[key] === v) return;
+  const c = t.changed.get(key); t.changed.set(key, { was: c ? c.was : t.prefs[key], v }); t.prefs[key] = v;
+  if (!t.told) { t.told = true; timer(t, 0, () => { t.told = false; for (const fn of t.onPrefs) attempt(t, 'onPrefs', fn); }, false); }
+}
+function changes() { const out = []; for (const t of tweaks.values()) { for (const [key, c] of t.changed) out.push([t.id, key, c.v]); t.changed.clear(); } return out.length ? JSON.stringify(out) : ''; }
+function setPrefs(id, prefs) { const t = tweaks.get(id); if (!t) return; const now = JSON.parse(prefs); for (const [key, c] of [...t.changed]) if (now[key] === c.was) now[key] = c.v; else t.changed.delete(key);
+  if (JSON.stringify(t.prefs) === JSON.stringify(now)) return; t.prefs = now; if (t.active) for (const fn of t.onPrefs) attempt(t, 'onPrefs', fn); }
+function setActive(id, on) { const t = tweaks.get(id); if (!t || t.active === !!on) return; t.active = !!on; t.told = false; touched(t).forEach(refresh); for (const fn of t.onSwitch) attempt(t, 'onSwitch', fn, t.active); if (!on) attempt(t, 'lists', () => emptyLists(t)); }
 function stop(id) {                              // nothing of the tweak is left, but what its script does not undo in onSwitch
-  const t = tweaks.get(id); if (!t) return; setActive(id, false); for (const x of [...t.timers]) x.stop();
+  if (coming && coming.id === id) coming = null; const t = tweaks.get(id); if (!t) return; setActive(id, false); for (const x of [...t.timers]) x.stop();
   for (const r of touched(t)) { r.layers = r.layers.filter(l => l.tweak !== t); r.fixed = r.fixed.filter(x => x.tweak !== t); } tweaks.delete(id);
 }
 function stopOthers(ids) { const stay = JSON.parse(ids), gone = [...tweaks.keys()].filter(id => !stay.includes(id)); gone.forEach(stop); return gone.join(', '); }
 let line = null;                                 // evaluate(): a line of JavaScript as a tweak would run it
 function evaluate(code) {
-  try { if (!line) line = new Function('__scope', '__code', 'with (__scope) { return eval(__code); }').bind(null, scopeFor(functionsFor(make('console', '{}', '')))); const v = line(code); return typeof v === 'string' ? v : kindOf(v) ? String(v) : String(JSON.stringify(v)); } catch (e) { return 'error: ' + e; }
+  try { if (!line) line = new Function('__scope', '__code', 'with (__scope) { return eval(__code); }').bind(null, scopeFor(functionsFor(make('console', '{}', '')))); const v = within({ id: 'console' }, () => line(code)); return typeof v === 'string' ? v : kindOf(v) ? String(v) : String(JSON.stringify(v)); } catch (e) { return 'error: ' + e; }
 }
 
 context = m(CLASS('JSContext'), 'currentContext'); if (!context || !C('class_getInstanceMethod', CLASS('JSContext'), SEL('wrapperForObjCObject:'))) return 'no exact handles';       // (only a call out of JavaScript knows its context)
 guardSetup(); ask('state');
-G.__jinsb = { build: G.__build, start, stop, stopOthers, setPrefs, setActive, switchOn: id => setActive(id, true), switchOff: id => setActive(id, false), list: () => JSON.stringify([...tweaks.values()].map(t => ({ id: t.id, active: t.active }))), log: () => [...lines.splice(0), ...ask('log').split('\n').slice(1)].join('\n'), evaluate,
+G.__jinsb = { build: G.__build, part, start, stop, stopOthers, setPrefs, setActive, switchOn: id => setActive(id, true), switchOff: id => setActive(id, false), list: () => JSON.stringify([...tweaks.values()].map(t => ({ id: t.id, active: t.active }))), changes, log: () => [...lines.splice(0), ...ask('log').split('\n').slice(1)].join('\n'), evaluate,
   tools: { state: () => ({ guarded, slots, free: free.length, router: JSON.parse(ask('state')) }), mem: intern, C, F, SEL, CLASS, m, mo, keep, nativeAt, wrap, unwrap, classHandle, hooks, block, types, fields } };
 return 'ready';
 })(globalThis);
