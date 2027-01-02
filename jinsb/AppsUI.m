@@ -39,7 +39,7 @@ static UIImage *app_icon(NSString *bundle, void (^later)(UIImage *)) {
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
     if (ip.section) {
-        BOOL on = app_is_running_tweaks(_bundle); cell.textLabel.textAlignment = NSTextAlignmentCenter; cell.textLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+        BOOL on = app_is_running_tweaks(_bundle) || app_is_waiting_tweaks(_bundle); cell.textLabel.textAlignment = NSTextAlignmentCenter; cell.textLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
         cell.textLabel.text = _busy ? T(@"Injecting…") : on ? T(@"Open") : T(@"Inject"); cell.textLabel.textColor = _busy ? UIColor.secondaryLabelColor : self.view.tintColor; return cell; }
     if (!_tweaks.count) { cell.textLabel.text = T(@"No tweak for this app is installed"); cell.textLabel.textColor = UIColor.secondaryLabelColor; cell.selectionStyle = UITableViewCellSelectionStyleNone; return cell; }
     NSDictionary *p = _tweaks[ip.row]; NSString *identifier = p[@"id"]; BOOL settings = prefs_schema(identifier).count > 0;
@@ -89,7 +89,8 @@ static UIImage *app_icon(NSString *bundle, void (^later)(UIImage *)) {
     TargetApp *a = (ip.section ? _others : _with)[ip.row]; UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
     cell.textLabel.text = a.name; __weak UITableViewCell *shown = cell; cell.imageView.image = app_icon(a.bundle, ^(UIImage *i) { shown.imageView.image = i; }); cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator; cell.detailTextLabel.textColor = UIColor.secondaryLabelColor;
     if (!ip.section) { NSMutableArray *names = [NSMutableArray array]; for (NSDictionary *p in app_tweaks(a.bundle)) [names addObject:p[@"name"] ?: p[@"id"]];
-        cell.detailTextLabel.text = [NSString stringWithFormat:@"%@%@", [names componentsJoinedByString:@", "], app_is_running_tweaks(a.bundle) ? [@" · " stringByAppendingString:T(@"running")] : @""]; }
+        NSString *st = app_is_running_tweaks(a.bundle) ? [@" · " stringByAppendingString:T(@"running")] : app_is_waiting_tweaks(a.bundle) ? [@" · " stringByAppendingString:T(@"ready")] : @"";
+        cell.detailTextLabel.text = [NSString stringWithFormat:@"%@%@", [names componentsJoinedByString:@", "], st]; }
     return cell;
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {

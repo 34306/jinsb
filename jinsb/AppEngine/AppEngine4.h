@@ -41,11 +41,13 @@
 #define inj_target_bundle ae4_inj_target_bundle
 #define inj_there ae4_inj_there
 #define inject_app_channel ae4_inject_app_channel
+#define inject_app_channel_bg ae4_inject_app_channel_bg
 #define inject_bootstrap ae4_inject_bootstrap
 #define inject_local ae4_inject_local
 #define inject_reset ae4_inject_reset
 #define inject_set_target ae4_inject_set_target
 #define inject_target_phase2 ae4_inject_target_phase2
+#define inject_target_phase2_wait ae4_inject_target_phase2_wait
 #define pump_begin ae4_pump_begin
 #define pump_build ae4_pump_build
 #define pump_call ae4_pump_call

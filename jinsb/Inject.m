@@ -257,12 +257,15 @@ static uint64_t g_O, g_D; static uint32_t g_Octid; static mach_port_t g_dport;
 typedef struct { uint32_t flags, ast, L0, tsid, lo, hi; } dmutex;
 static int dm_read(dmutex *m) { uint8_t b[0x18]; if (kr(g_D + O->i_th_mutex - 8, b, 0x18)) return -1; memcpy(m, b, 0x18); return 0; }
 // dummy mutex state.lo := v (owner ctid | flags), turnstile id := tsid. The mutex is two qwords: {group, tsid} and {state, 0}.
+// g_D sleeps forever in pause(), so benign kernel AST bits (AST_APC 0x20, AST_LEDGER 0x40, AST_BSD 0x80, AST_DEBUG_ASSERT
+// 0x800000) can accumulate on it over hours in the background because it never returns to user mode to clear them.
 static int dm_set(uint32_t v, uint32_t tsid) {
+    const uint32_t ast_ok = 0x8000e0u;
     dmutex m; uint64_t M = g_D + O->i_th_mutex; if (dm_read(&m)) return -1;
-    if (m.ast || m.hi || (m.L0 >> 24) != 0x22) { L(@"[INJ] dummy mutex not as expected (ast %x L0 %x hi %x)", m.ast, m.L0, m.hi); return -1; }
+    if ((m.ast & ~ast_ok) || m.hi || (m.L0 >> 24) != 0x22) { L(@"[INJ] dummy mutex not as expected (ast %x L0 %x hi %x)", m.ast, m.L0, m.hi); return -1; }
     if (kw("mutex state", M + 8, v)) return -1;
     if (m.tsid != tsid && kw("mutex tsid", M, ((uint64_t)tsid << 32) | m.L0)) return -1;
-    if (dm_read(&m) || m.lo != v || m.tsid != tsid || (m.L0 >> 24) != 0x22 || m.ast || m.hi) { L(@"[INJ] dummy mutex readback wrong"); return -1; }
+    if (dm_read(&m) || m.lo != v || m.tsid != tsid || (m.L0 >> 24) != 0x22 || (m.ast & ~ast_ok) || m.hi) { L(@"[INJ] dummy mutex readback wrong"); return -1; }
     return 0;
 }
 typedef struct { mach_port_t port; uint32_t mask, behavior; kern_return_t kr; volatile int done;  volatile int go; } swap_arg;
@@ -864,31 +867,51 @@ static int keyboard_channel_rest(void) {
     unlink(g_pumpA.path); unlink(g_pumpB.path);          // both sides have them mapped
     g_inj_ready = 1; return 0;
 }
-int inject_app_channel(void) { return g_live ? (g_inj_ready ? 0 : -1) : inject_target_phase2(); }
+static int inject_target_phase2_wait(int wait_pid, int forever);
+int inject_app_channel(void) { return g_live ? (g_inj_ready ? 0 : -1) : inject_target_phase2_wait(0, 0); }
+int inject_app_channel_bg(int pid) { return g_live ? (g_inj_ready ? 0 : -1) : inject_target_phase2_wait(pid, 1); }
 #endif
 
 // Target mode, second part: runs after the kernel session has ended (no kernel access; this app may be in the background).
 // The armed thread raises its exception when the target is opened again; calls go through exception replies until
 // the call channel on the target's main queue stands, then the thread gets its own state back.
-int inject_target_phase2(void) {
+static int inject_target_phase2_wait(int wait_pid, int forever);
+int inject_target_phase2(void) { return inject_target_phase2_wait(0, 0); }
+static int inject_target_phase2_wait(int wait_pid, int forever) {
     if (!g_inj_armed) return -1;
-    static UIBackgroundTaskIdentifier bt;
-    dispatch_sync(dispatch_get_main_queue(), ^{ bt = [UIApplication.sharedApplication beginBackgroundTaskWithExpirationHandler:^{
-        app_log("[INJ] background time is over - this app sleeps until it is opened again"); [UIApplication.sharedApplication endBackgroundTask:bt]; }]; });
+    __block UIBackgroundTaskIdentifier bt = UIBackgroundTaskInvalid;
+    if (!forever) {
+        dispatch_sync(dispatch_get_main_queue(), ^{ bt = [UIApplication.sharedApplication beginBackgroundTaskWithExpirationHandler:^{
+            app_log("[INJ] background time is over - this app sleeps until it is opened again");
+            if (bt != UIBackgroundTaskInvalid) { [UIApplication.sharedApplication endBackgroundTask:bt]; bt = UIBackgroundTaskInvalid; } }]; });
+    }
+    void (^end_bt)(void) = ^{
+        if (bt != UIBackgroundTaskInvalid) {
+            UIBackgroundTaskIdentifier t = bt; bt = UIBackgroundTaskInvalid;
+            dispatch_async(dispatch_get_main_queue(), ^{ [UIApplication.sharedApplication endBackgroundTask:t]; });
+        }
+    };
 #ifdef RL_APP_ENGINE
     enum { TURNS = 40 };
 #else
     enum { TURNS = 1200 };
 #endif
-    L(@"[INJ] waiting for the target to be opened (%d armed threads)", g_inj_armed); double tw0 = CFAbsoluteTimeGetCurrent();
-    int got = 0; for (int i = 0; i < TURNS && !got; i++) { got = !exc_recv(g_E1, &g_cur, sizeof g_cur, 3000); if (!got && i % 10 == 9) L(@"[INJ] ... waiting, %.0f s", CFAbsoluteTimeGetCurrent() - tw0); }
-    CHECK(got, "no exception from the target: it was not opened, or it had ended");
+    L(@"[INJ] %s (%d armed threads)", forever ? "armed in the background, waiting for the target to wake" : "waiting for the target to be opened", g_inj_armed);
+    double tw0 = CFAbsoluteTimeGetCurrent();
+    int got = 0;
+    for (int i = 0; (forever || i < TURNS) && !got; i++) {
+        if (g_inj_stopping) break;
+        if (wait_pid > 0 && kill((pid_t)wait_pid, 0) && errno == ESRCH) { L(@"[INJ] armed target (pid %d) ended before waking", wait_pid); break; }
+        got = !exc_recv(g_E1, &g_cur, sizeof g_cur, 3000);
+        if (!got && !forever && i % 10 == 9) L(@"[INJ] ... waiting, %.0f s", CFAbsoluteTimeGetCurrent() - tw0);
+    }
+    if (!got) { end_bt(); CHECK(0, "no exception from the target: it was not opened, or it had ended"); }
     L(@"[INJ] exception %d code 0x%llx from the target, pc 0x%llx, state flags 0x%x", g_cur.exc, g_cur.code[0], g_cur.st.pc & USTRIP, g_cur.st.flags);
     // Is the system library at the same address in the target as here? A sleeping thread stands right behind an svc (d4001001) - seen in this app's own copy (#66).
     { uint64_t pc = inj_here(g_cur.st.pc & USTRIP); uint32_t ins[2] = {0}; vm_size_t got2 = 0; vm_read_overwrite(mach_task_self(), pc - 4, 8, (vm_address_t)ins, &got2);
       Dl_info di = {0}; dladdr((void *)pc, &di); L(@"[INJ] own copy at that pc: %08x %08x, %s in %s; own getpid 0x%llx", ins[0], ins[1], di.dli_sname ?: "?", di.dli_fname ?: "?", pump_sym("getpid")); }
     g_orig = g_cur.st;
-    if (g_cur.exc != EXC_GUARD || (int)(g_cur.st.flags & 1) != g_nopac) { int e = slow_reply(&g_orig);
+    if (g_cur.exc != EXC_GUARD || (int)(g_cur.st.flags & 1) != g_nopac) { int e = slow_reply(&g_orig); end_bt();
         CHECK(0, "unexpected exception, or the target is %s (thread sent back unchanged: %d)", g_nopac ? "an arm64e process - run without nopac" : "an arm64 process - run with nopac", e); }
     g_csp = ((g_orig.sp & USTRIP) - 0x1000) & ~0xfull;
     int rc = -1; uint64_t r = 0, a[8];
@@ -903,6 +926,7 @@ int inject_target_phase2(void) {
         rc = 0;
     } while (0);
     int rr = slow_restore(); STEP("call channel %s (%d calls through exception replies); the thread %s", rc ? "FAILED" : "built", g_slow, rr ? "was NOT given back" : "has its own state back");
+    end_bt();
     if (rc || rr) return -1;
 #ifdef RL_APP_ENGINE
     if (!pthread_create(&g_rest_thread, NULL, armed_rest, NULL)) g_rest_running = 1;

@@ -4,6 +4,7 @@
 extern NSString *const kKeepRunning;         // jinsb cannot be swiped away, and is started again when it ended or after a respring
 extern NSString *const kKeepAfterRestart;    // the same after a restart of the iPhone
 extern NSString *const kKeepApps;            // apps with running tweaks cannot be swiped away either
+extern NSString *const kAutoReinjectApps;    // silently pre-arm tweaked apps in the background if iOS kills them
 
 BOOL keep_is_on(NSString *option);
 void keep_set(NSString *option, BOOL on);

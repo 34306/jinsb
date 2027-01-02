@@ -139,6 +139,7 @@
 "Tweaks for apps come from the Sources tab." = "应用插件可在“源”标签页获取。";
 "With tweaks" = "有插件的应用";
 "running" = "运行中";
+"ready" = "已预埋";
 "Clean up" = "清理";
 "Tap Inject first: SpringBoard starts the cleanup." = "请先点击注入：清理由 SpringBoard 启动。";
 "This iOS version has no such cleanup." = "此 iOS 版本没有这项清理功能。";
@@ -186,7 +187,8 @@
 "Keep the tweaks running" = "保持插件运行";
 "Also after a restart of the iPhone" = "iPhone 重新启动后也继续";
 "Apps with tweaks cannot be swiped away" = "运行插件的 App 无法上滑关闭";
-"Swiping jinsb away in the app switcher only removes its card: it goes on in the background. When it ends all the same, or after a respring, it comes back and starts the tweaks. That takes about half a minute, sometimes a few minutes. Every start can fail or restart the iPhone, as with Inject; after a crash right after one, or several starts without a quiet hour in between, jinsb waits for you. \"Respring\" in jinsb turns the tweaks off until the next Inject.\n\nThe tweaks of an app run until that app ends. An app that cannot be swiped away keeps them." = "在 App 切换器中上滑 jinsb 只会移除它的卡片，它会继续在后台运行；如果它仍被结束，或在注销之后，它会自动恢复并启动插件，通常约需半分钟，有时需要几分钟。与手动注入一样，每次启动都可能失败或导致 iPhone 重新启动；如果刚启动就崩溃，或多次启动之间没有一小时的平稳运行，jinsb 会等待你操作。在 jinsb 中点按“注销”会关闭插件，直到下次注入。\n\nApp 内的插件会运行到该 App 结束。无法上滑关闭的 App 会保留其插件。";
+"Auto-reinject closed apps in the background" = "后台被杀后自动静默重注 App";
+"Swiping jinsb away in the app switcher only removes its card: it goes on in the background. When it ends all the same, or after a respring, it comes back and starts the tweaks. That takes about half a minute, sometimes a few minutes. Every start can fail or restart the iPhone, as with Inject; after a crash right after one, or several starts without a quiet hour in between, jinsb waits for you. \"Respring\" in jinsb turns the tweaks off until the next Inject.\n\nThe tweaks of an app run until that app ends. An app that cannot be swiped away keeps them. With auto-reinject on, if an injected app is killed in the background, jinsb silently prepares it in the background so its tweaks resume as soon as you open it." = "在 App 切换器中上滑 jinsb 只会移除它的卡片，它会继续在后台运行；如果它仍被结束，或在注销之后，它会自动恢复并启动插件，通常约需半分钟，有时需要几分钟。与手动注入一样，每次启动都可能失败或导致 iPhone 重新启动；如果刚启动就崩溃，或多次启动之间没有一小时的平稳运行，jinsb 会等待你操作。在 jinsb 中点按“注销”会关闭插件，直到下次注入。\n\nApp 内的插件会运行到该 App 结束。无法上滑关闭的 App 会保留其插件。开启自动静默重注后，若已注入的 App 在后台被杀，jinsb 会在后台静默预埋，下次打开该 App 时插件会自动恢复。";
 "Background App Refresh is off for jinsb or for all apps: iOS does not start jinsb again after a respring. Turn it on in Settings > General > Background App Refresh." = "jinsb 或所有 App 的“后台 App 刷新”已关闭：注销后 iOS 不会再次启动 jinsb。请在 设置 > 通用 > 后台 App 刷新 中打开。";
 "The tweaks are running. To start other tweaks, jinsb has to start again: it closes, and the tweaks are back after about half a minute." = "插件正在运行。要启动其他插件，jinsb 需要重新启动：它会关闭，约半分钟后插件恢复运行。";
 "Start again" = "重新启动";
