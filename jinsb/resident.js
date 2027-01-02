@@ -481,6 +481,19 @@ function traffic() {
   return [got, sent];
 }
 
+// QuartzCore's own option CA_FORCE_120HZ: this process asks for 120 Hz whenever something moves. It is on as long as a tweak that
+// is on wants it; then what was there before comes back. Found by its name: its number is another one in each version of iOS.
+let option = 0n, before = null; const fast = new Set();
+function rate() {                                // false = this iOS has no such option
+  const want = [...fast].some(t => t.active); if (want === (before !== null)) return true;
+  if (!option) { let i = 1n, n; while ((n = C('CAGetDebugOptionEnvVariableName', i)) && text(n) !== 'CA_FORCE_120HZ') i++; if (!n) return false; option = i; }       // (0 is the first one, CA_COLOR_FLUSH; a first argument of 0 is not possible)
+  if (want) { const was = C('CAGetDebugOption', option) & 0xffn; C('CASetDebugOption', option, 1n); before = was; } else { C('CASetDebugOption', option, before); before = null; } return true;
+}
+function force120Hz(tweak, on) {
+  let ok = false; if (on) fast.add(tweak); else fast.delete(tweak); try { ok = rate(); } catch (e) { say(tweak.id, 'force120Hz: ' + e); return false; }
+  if (!ok) { fast.delete(tweak); say(tweak.id, 'force120Hz: not possible on this version of iOS'); } return ok;
+}
+
 // ---------------- tweaks ----------------
 const tweaks = new Map(), attempt = (tweak, what, fn, ...args) => { try { return within(tweak, () => fn(...args)); } catch (e) { say(tweak.id, what + ': ' + e); } };
 function timer(tweak, seconds, fn, repeats) {
@@ -515,6 +528,7 @@ function functionsFor(tweak) {
     views: name => views(String(name)), after: (s, fn) => { timer(tweak, Number(s), fn, false); }, every: (s, fn) => timer(tweak, Number(s), fn, true),
     pref: key => { const v = tweak.prefs[key]; return v === undefined ? null : v; }, onPrefs: fn => { tweak.onPrefs.push(fn); }, onSwitch: fn => { tweak.onSwitch.push(fn); },
     whenGone: () => {},                          // (nothing goes away: this engine ends with the target)
+    force120Hz: on => force120Hz(tweak, !!on),
     traffic, post: name => { C('notify_post', intern(String(name))); },
     quit: why => { say(id, 'ends here: ' + why); stop(id); },      // for the tweaks of jinsb itself: a setting asks for what only the compiled one can do; the next Inject starts that
     // Also only for them: a class { "selector:": ["types", (self, orig, ...args) => {}] }, a notification from another process, and
@@ -537,10 +551,10 @@ function start(id, prefs, source) {              // both texts as they are
 }
 const touched = t => [...hooks.values()].filter(r => r.layers.some(l => l.tweak === t) || r.fixed.some(x => x.tweak === t));
 function setPrefs(id, prefs) { const t = tweaks.get(id); if (!t || JSON.stringify(t.prefs) === prefs) return; t.prefs = JSON.parse(prefs); if (t.active) for (const fn of t.onPrefs) attempt(t, 'onPrefs', fn); }
-function setActive(id, on) { const t = tweaks.get(id); if (!t || t.active === !!on) return; t.active = !!on; touched(t).forEach(refresh); for (const fn of t.onSwitch) attempt(t, 'onSwitch', fn, t.active); }
+function setActive(id, on) { const t = tweaks.get(id); if (!t || t.active === !!on) return; t.active = !!on; touched(t).forEach(refresh); if (fast.has(t)) attempt(t, 'force120Hz', rate); for (const fn of t.onSwitch) attempt(t, 'onSwitch', fn, t.active); }
 function stop(id) {                              // nothing of the tweak is left, but what its script does not undo in onSwitch
   const t = tweaks.get(id); if (!t) return; setActive(id, false); for (const x of [...t.timers]) x.stop();
-  for (const r of touched(t)) { r.layers = r.layers.filter(l => l.tweak !== t); r.fixed = r.fixed.filter(x => x.tweak !== t); } tweaks.delete(id);
+  for (const r of touched(t)) { r.layers = r.layers.filter(l => l.tweak !== t); r.fixed = r.fixed.filter(x => x.tweak !== t); } fast.delete(t); tweaks.delete(id);
 }
 function stopOthers(ids) { const stay = JSON.parse(ids), gone = [...tweaks.keys()].filter(id => !stay.includes(id)); gone.forEach(stop); return gone.join(', '); }
 let line = null;                                 // evaluate(): a line of JavaScript as a tweak would run it

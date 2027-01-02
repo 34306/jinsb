@@ -53,6 +53,7 @@ jinsb runs it itself and passes every call on. A script need not care which of t
 | `setPref("key", value)` | changes a setting, as if the user had done it (`onPrefs` is called too) |
 | `onSwitch(on => {})` | the tweak was switched on or off in the app: put back what you changed, or apply it again |
 | `whenGone(obj, "setHidden:", 0)` | a message SpringBoard sends by itself if the app goes away (whole-number argument). It matters only while jinsb runs the script: a script that lives in SpringBoard stays |
+| `force120Hz(true)` | SpringBoard asks for 120 Hz whenever something moves (without it often 80 or 60). iOS still decides the real rate, and a still screen still slows down. It ends with `force120Hz(false)`, or when the tweak is switched off. Returns `false` where iOS has no such option |
 | `traffic()` | `[received, sent]`: the bytes over Wi-Fi, mobile data and cable since the start of the device |
 | `post("name")` | a Darwin notification (`notify_post`) |
 | `log(...)` | a line in the app's log |

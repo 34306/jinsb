@@ -11,6 +11,7 @@
 //    onSwitch(on => ...)                   the tweak's switch in the Tweaks tab went on or off
 //    whenGone(obj, "setHidden:", 0)        a message SpringBoard sends itself when this app is gone
 //    log(...)                              the app's log
+//    force120Hz(true)                      SpringBoard asks for 120 Hz whenever something moves, while the tweak is on
 //    traffic()   post("name")             bytes [received, sent] since the start of the device; a Darwin notification
 //    device                                { model, system, width, height, scale, duo }
 //  Values: objects of SpringBoard are wrapped; strings, numbers, arrays and dictionaries are copied; a struct is a flat
@@ -31,6 +32,7 @@ extern id rl_object_for_pointer(const void *remote);       // TweakRT.m
 #include <net/if.h>
 #include <ifaddrs.h>
 #include <notify.h>
+#include <dlfcn.h>
 
 Class rl_object_getClass(id obj);                       // TweakRT.m
 Method rl_class_getInstanceMethod(Class cls, SEL sel);
@@ -48,6 +50,7 @@ void rl_when_app_gone(id target, SEL selector, NSUInteger argument);
 @property (nonatomic, copy) NSString *identifier;
 @property (nonatomic, strong) JSContext *context;
 @property (nonatomic) BOOL active;
+@property (nonatomic) BOOL fast;                         // force120Hz()
 @property (nonatomic, strong) NSMutableArray *fixed;     // methods answered by a constant (always())
 @property (nonatomic, strong) NSMutableArray *keep;      // hook records
 @property (nonatomic, strong) NSMutableArray<JSValue *> *switches;      // onSwitch handlers
@@ -335,6 +338,7 @@ static NSString *const kPrelude = @""
 "function onPrefs(fn) { __onPrefs(fn); }"
 "function setPref(key, value) { __setPref(String(key), value); }"
 "function onSwitch(fn) { __onSwitch(fn); }"
+"function force120Hz(on) { return __force120Hz(!!on); }"
 "function traffic() { return __traffic(); }"
 "function post(name) { __post(String(name)); }"
 "function whenGone(obj, sel, arg) { __gone(obj, String(sel), arg || 0); }"
@@ -370,6 +374,17 @@ static ScriptFixed *fixed_make(ScriptTweak *tw, NSString *cname, NSString *sname
     NSString *t = rl_string(f->types); unichar r = t.length ? [t characterAtIndex:0] : 0;
     if (!f->orig || !f->imp || !r || !strchr(one ? "Bc" : "vBcCsSiIlLqQ@#*^", r)) { rl_log(@"[JS %@] always: %@ returns \"%@\", which %d does not fit", tw.identifier, sname, t, one); return nil; }
     [tw.fixed addObject:f]; fixed_apply(tw, f); return f;
+}
+
+// ---------------- force120Hz(): QuartzCore's own option CA_FORCE_120HZ, in the target ----------------
+// On as long as a tweak that is on wants it; then what was there before comes back. The option is found by its name: its
+// number is another one in each version of iOS, and the same here and in the target.
+static BOOL rate_apply(void) {                 // NO = not possible
+    static uint64_t option; static int before = -1; BOOL want = NO; @synchronized (gTweaks) { for (ScriptTweak *t in gTweaks.allValues) want |= t.active && t.fast; }
+    if (want == (before >= 0)) return YES; if (!g_rl_ready) return NO;
+    if (!option) { const char *(*name)(uint32_t) = dlsym(RTLD_DEFAULT, "CAGetDebugOptionEnvVariableName"), *n = NULL; uint32_t i = 0; if (name) while ((n = name(i)) && strcmp(n, "CA_FORCE_120HZ")) i++;
+        if (!n || !dlsym(RTLD_DEFAULT, "CAGetDebugOption") || !dlsym(RTLD_DEFAULT, "CASetDebugOption")) return NO; option = i; }
+    if (want) { before = (int)(rl_c("CAGetDebugOption", 1, option) & 0xff); rl_c("CASetDebugOption", 2, option, 1ull); } else { rl_c("CASetDebugOption", 2, option, (uint64_t)before); before = -1; } return YES;
 }
 
 static ScriptTweak *make_tweak(NSString *identifier) {
@@ -413,6 +428,7 @@ static ScriptTweak *make_tweak(NSString *identifier) {
         rl_pref_changed(identifier.UTF8String, ^{ dispatch_async(rl_tweak_queue(), ^{ ScriptTweak *t2 = weak; if (t2.active && g_rl_ready) run_guarded(t2, @"onPrefs", ^{ [fn callWithArguments:@[]]; }); }); }); };
     c[@"__onSwitch"] = ^(JSValue *fn) { ScriptTweak *t = weak; if (t && fn.isObject) [t.switches addObject:fn]; };
     c[@"__gone"] = ^(JSValue *target, NSString *sel, double arg) { id o = js_to_obj(target); if (o) rl_when_app_gone(o, sel_registerName(sel.UTF8String), (NSUInteger)arg); };
+    c[@"__force120Hz"] = ^BOOL(BOOL on) { ScriptTweak *t = weak; if (!t) return NO; t.fast = on; if (rate_apply()) return YES; t.fast = NO; rl_log(@"[JS %@] force120Hz: not possible on this version of iOS", identifier); return NO; };
     c[@"__post"] = ^(NSString *name) { notify_post(name.UTF8String); };
     c[@"__traffic"] = ^NSArray *{       // (what goes through a tunnel or from phone to phone is counted on the link below)
         double got = 0, sent = 0; struct ifaddrs *list = NULL; if (getifaddrs(&list)) return @[@0, @0];
@@ -485,7 +501,7 @@ void script_set_active(NSString *identifier, BOOL active) {
         if (tw.active == active) return;
         tw.active = active; rl_log(@"[JS %@] %@", identifier, active ? @"on" : @"off (its hooks pass the calls on)");
         // the script puts back what it changed (off) or applies it again (on)
-        void (^tell)(void) = ^{ for (ScriptFixed *f in tw.fixed) fixed_apply(tw, f); if (g_rl_ready) for (JSValue *fn in [tw.switches copy]) run_guarded(tw, @"onSwitch", ^{ [fn callWithArguments:@[@(active)]]; }); };
+        void (^tell)(void) = ^{ for (ScriptFixed *f in tw.fixed) fixed_apply(tw, f); if (tw.fast) rate_apply(); if (g_rl_ready) for (JSValue *fn in [tw.switches copy]) run_guarded(tw, @"onSwitch", ^{ [fn callWithArguments:@[@(active)]]; }); };
         if (rl_on_tweak_thread()) tell(); else dispatch_async(rl_tweak_queue(), tell);
     }
     else if (active) script_start(identifier);
