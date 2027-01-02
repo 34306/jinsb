@@ -2,11 +2,12 @@
 
 #import <UIKit/UIKit.h>
 #import "AppDelegate.h"
+#import "CrashLog.h"
 
 int main(int argc, char * argv[]) {
     NSString * appDelegateClassName;
     @autoreleasepool {
-        // Setup code that might create autoreleased objects goes here.
+        crash_log_install();
         appDelegateClassName = NSStringFromClass([AppDelegate class]);
     }
     return UIApplicationMain(argc, argv, nil, appDelegateClassName);

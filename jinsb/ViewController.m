@@ -8,11 +8,13 @@
 #import "Resident.h"
 #import "Prefs.h"
 #import "Sources.h"
+#import "Translate.h"
 
 #import "Kernel.h"
 extern int inject_bootstrap(void);  // Inject.m
 #import "Bridge.h"
 #import "LastCall.h"
+#import "CrashLog.h"
 #import "Sources.h"
 #include <fcntl.h>
 #include <mach/mach.h>
@@ -98,15 +100,24 @@ static void log_device(void) {
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad { [super viewDidLoad]; self.title = T(@"Settings");
     [NSNotificationCenter.defaultCenter addObserver:self.tableView selector:@selector(reloadData) name:UIApplicationBackgroundRefreshStatusDidChangeNotification object:nil]; }
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 3; }
-- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return s == 2 ? 1 : s ? 3 : 2; }
-- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s { return s == 2 ? T(@"Tweaks from sources") : s ? T(@"Keep running") : nil; }
+- (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; [self.tableView reloadData]; }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 4; }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return s == 3 ? 1 : s == 2 ? 1 : s ? 3 : 2; }
+- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s { return s == 3 ? T(@"Translation") : s == 2 ? T(@"Tweaks from sources") : s ? T(@"Keep running") : nil; }
 - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
+    if (s == 3) return T(@"Automatically translate tweak descriptions and info from sources using Apple Translation, Google Translate, or an LLM.");
     if (s == 2) return T(@"These tweaks are scripts. Once started they live in SpringBoard, or in the app they are for, and go on when jinsb is closed. They end with a respring, a restart, or the end of that app. Some of the tweaks that are part of jinsb do the same, the others still need it. A change here counts from the next time the tweaks are started.");
     if (s) return [T(@"Swiping jinsb away in the app switcher only removes its card: it goes on in the background. When it ends all the same, or after a respring, it comes back and starts the tweaks. That takes about half a minute, sometimes a few minutes. Every start can fail or restart the iPhone, as with Inject; after a crash right after one, or several starts without a quiet hour in between, jinsb waits for you. \"Respring\" in jinsb turns the tweaks off until the next Inject.\n\nThe tweaks of an app run until that app ends. An app that cannot be swiped away keeps them.")
         stringByAppendingString:keep_can_wake() ? @"" : [@"\n\n" stringByAppendingString:T(@"Background App Refresh is off for jinsb or for all apps: iOS does not start jinsb again after a respring. Turn it on in Settings > General > Background App Refresh.")]];
     return T(@"If SpringBoard crashes during an injection or within a minute after it, jinsb waits for you to tap Inject.\n\nThe Shortcuts app has the action \"Inject\": it starts the tweaks without opening jinsb."); }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
+    if (ip.section == 3) {
+        UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
+        cell.textLabel.text = T(@"Translation");
+        cell.detailTextLabel.text = translate_status_summary();
+        cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+        return cell;
+    }
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil]; cell.textLabel.numberOfLines = 0;
     NSString *key = @[@[kInjectOnLaunch, kReturnHome], @[kKeepRunning, kKeepAfterRestart, kKeepApps], @[kResident]][ip.section][ip.row];
     cell.textLabel.text = @[@[T(@"Inject on launch"), T(@"Return to Home Screen")], @[T(@"Keep the tweaks running"), T(@"Also after a restart of the iPhone"), T(@"Apps with tweaks cannot be swiped away")], @[T(@"Stay without jinsb")]][ip.section][ip.row];
@@ -116,9 +127,13 @@ static void log_device(void) {
     if ([key isEqualToString:kKeepAfterRestart]) sw.enabled = keep_is_on(kKeepRunning);      // (it adds to the first one)
     return cell;
 }
+- (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
+    [tv deselectRowAtIndexPath:ip animated:YES];
+    if (ip.section == 3) [self.navigationController pushViewController:[TranslateSettingsViewController new] animated:YES];
+}
 @end
 
-@implementation MainViewController { UITextView *_tv; BOOL _busy; NSString *_crashed, *_crashCall; BOOL _ended; void (^_done)(void); }
+@implementation MainViewController { UITextView *_tv; BOOL _busy; NSString *_crashed, *_crashCall, *_appCrash; BOOL _ended; void (^_done)(void); }
 + (instancetype)shared { static MainViewController *c; static dispatch_once_t once; dispatch_once(&once, ^{ c = [self new]; }); return c; }
 - (BOOL)busy { return _busy; }
 - (void)injectThen:(void (^)(void))done { void (^before)(void) = _done; _done = ^{ if (before) before(); done(); }; [self inject]; }       // (with one already running: called when that one is through)
@@ -157,6 +172,11 @@ static void log_device(void) {
     // Inject on launch: only when the user asked for it, the app was opened normally (not by a launch argument), and the
     // last run did not end during or right after an injection - otherwise a tweak that takes SpringBoard down would do it
     // again before the user can turn it off.
+    NSString *prevCrash = crash_log_consume_previous();
+    if (prevCrash.length) {
+        _appCrash = prevCrash;
+        app_log(prevCrash.UTF8String);
+    }
     NSString *who = nil, *what = nil;
     if (last_call_open([NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"last_call"], &who, &what)) {
         rl_log(@"[JS %@] SpringBoard ended in the last run while this tweak was calling %@", who, what); _crashed = who; _crashCall = what; }
@@ -178,6 +198,16 @@ static void log_device(void) {
 }
 - (void)viewDidAppear:(BOOL)animated { [super viewDidAppear:animated]; keep_still_here(); [self showCrash]; }
 - (void)showCrash {         // once, when the user looks at this page
+    if (_appCrash.length && self.view.window && !self.presentedViewController && UIApplication.sharedApplication.applicationState == UIApplicationStateActive) {
+        NSString *report = _appCrash;
+        _appCrash = nil;
+        NSArray<NSString *> *lines = [report componentsSeparatedByString:@"\n"];
+        NSString *preview = [[lines subarrayWithRange:NSMakeRange(0, MIN((NSUInteger)8, lines.count))] componentsJoinedByString:@"\n"];
+        [self alert:T(@"jinsb crashed last time") text:preview action:[UIAlertAction actionWithTitle:T(@"Copy report") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
+            UIPasteboard.generalPasteboard.string = report;
+        }]];
+        return;
+    }
     NSString *who = nil, *what = nil; if (!_crashed && last_call_stayed(&who, &what)) { rl_log(@"[JS %@] SpringBoard ended while this tweak was calling %@", who, what); _crashed = who; _crashCall = what; }
     NSString *identifier = _crashed; if (!identifier || !self.view.window || self.presentedViewController || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
     _crashed = nil; if (_ended) { _ended = NO; last_call_clear(); }

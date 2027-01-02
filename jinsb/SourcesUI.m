@@ -2,6 +2,7 @@
 #import "Sources.h"
 #import "Prefs.h"
 #import "Bridge.h"
+#import "Translate.h"
 
 static UIImage *rounded(UIImage *image, CGFloat side) {
     UIGraphicsImageRenderer *r = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(side, side)];
@@ -80,8 +81,8 @@ UIContextMenuConfiguration *source_menu(NSString *url, UIViewController *from, U
 
 // The row of a package, in its source and among the updates.
 static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *from) {
-    cell.title.text = p[@"name"]; cell.line1.text = [NSString stringWithFormat:@"%@ · %@", [p[@"author"] isKindOfClass:NSString.class] ? p[@"author"] : p[@"id"], p[@"version"]];
-    cell.line2.text = [p[@"description"] isKindOfClass:NSString.class] ? p[@"description"] : nil;
+    cell.title.text = translate_package_name(p); cell.line1.text = [NSString stringWithFormat:@"%@ · %@", [p[@"author"] isKindOfClass:NSString.class] ? p[@"author"] : p[@"id"], p[@"version"]];
+    cell.line2.text = translate_package_description(p);
     NSString *action = package_action(p); UIButtonConfiguration *conf = [UIButtonConfiguration grayButtonConfiguration]; conf.cornerStyle = UIButtonConfigurationCornerStyleCapsule; conf.buttonSize = UIButtonConfigurationSizeSmall;
     BOOL other = [action isEqualToString:@"OTHER DEVICE"];
     conf.title = [action isEqualToString:@"INSTALLED"] ? @"✓" : other ? ([p[@"only"] isEqualToString:@"duo"] ? T(@"Duo only") : T(@"Not for Duo")) : T(action); cell.button.configuration = conf; cell.button.enabled = ![action isEqualToString:@"INSTALLED"] && !other; cell.button.accessibilityLabel = [action isEqualToString:@"INSTALLED"] ? T(@"Installed") : nil;
@@ -93,17 +94,21 @@ static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *fr
 // ---------------- one package ----------------
 @interface PackageViewController : UITableViewController
 @property (nonatomic, copy) NSDictionary *package;
+- (instancetype)initWithPackage:(NSDictionary *)package;
 @end
-@implementation PackageViewController { BOOL _busy; }
+UIViewController *source_package_controller(NSDictionary *package) { return [[PackageViewController alloc] initWithPackage:package]; }
+@implementation PackageViewController { BOOL _busy, _showOriginal; }
 - (instancetype)initWithPackage:(NSDictionary *)package {
     if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) { _package = [package copy]; self.title = package[@"name"]; }
     return self;
 }
 - (void)viewDidLoad { [super viewDidLoad]; self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
-    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(reload) name:SourcesChanged object:nil]; }
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(reload) name:SourcesChanged object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(reload) name:TranslationDidUpdate object:nil]; }
 - (void)reload {         // the source may list a newer version by now
     for (NSDictionary *s in sources_all()) if ([s[@"url"] isEqual:_package[@"source"]]) for (NSDictionary *p in s[@"packages"])
         if ([p[@"id"] isEqual:_package[@"id"]] && sources_compare_versions(p[@"version"], _package[@"version"]) == NSOrderedDescending) self.package = p;
+    self.title = translate_package_name(_package);
     [self.tableView reloadData];
 }
 - (NSArray<NSArray<NSString *> *> *)facts {
@@ -111,7 +116,7 @@ static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *fr
     [a addObject:@[T(@"Version"), p[@"version"] ?: @""]];
     if (have && ![have[@"version"] isEqual:p[@"version"]]) [a addObject:@[T(@"Installed"), have[@"version"] ?: @""]];
     if ([p[@"author"] isKindOfClass:NSString.class]) [a addObject:@[T(@"Author"), p[@"author"]]];
-    if ([p[@"section"] isKindOfClass:NSString.class]) [a addObject:@[T(@"Section"), p[@"section"]]];
+    if ([p[@"section"] isKindOfClass:NSString.class] && [p[@"section"] length]) [a addObject:@[T(@"Section"), translate_package_section(p)]];
     if ([p[@"only"] isEqual:@"duo"]) [a addObject:@[T(@"Made for"), @"iPhone Duo"]]; else if ([p[@"only"] isEqual:@"bar"]) [a addObject:@[T(@"Made for"), T(@"every device except iPhone Duo")]];
     [a addObject:@[T(@"Identifier"), p[@"id"] ?: @""]];
     NSString *from = nil; for (NSDictionary *s in sources_all()) if ([s[@"url"] isEqual:p[@"source"]]) from = s[@"name"];
@@ -131,14 +136,23 @@ static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *fr
     NSDictionary *p = _package; __weak typeof(self) me = self;
     if (ip.section == 0) {
         SourceCell *cell = [[SourceCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil]; cell.selectionStyle = UITableViewCellSelectionStyleNone;
-        cell.title.text = p[@"name"]; cell.title.font = scaled(20, UIFontWeightBold, UIFontTextStyleTitle3); cell.line1.text = [p[@"author"] isKindOfClass:NSString.class] ? p[@"author"] : p[@"id"]; cell.line2.text = nil;
+        cell.title.text = translate_package_name(p); cell.title.font = scaled(20, UIFontWeightBold, UIFontTextStyleTitle3); cell.line1.text = [p[@"author"] isKindOfClass:NSString.class] ? p[@"author"] : p[@"id"]; cell.line2.text = nil;
         NSString *action = _busy ? @"…" : package_action(p); UIButtonConfiguration *conf = [action isEqualToString:@"INSTALLED"] || [action isEqualToString:@"OTHER DEVICE"] ? [UIButtonConfiguration grayButtonConfiguration] : [UIButtonConfiguration filledButtonConfiguration];
         conf.cornerStyle = UIButtonConfigurationCornerStyleCapsule; conf.title = T(action); cell.button.configuration = conf; cell.button.enabled = !_busy && ![action isEqualToString:@"INSTALLED"] && ![action isEqualToString:@"OTHER DEVICE"];
         cell.tapped = ^{ [me install]; };
         [cell show:p symbol:@"puzzlepiece.extension"]; return cell;
     }
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:ip.section == 2 ? UITableViewCellStyleValue1 : UITableViewCellStyleDefault reuseIdentifier:nil]; cell.selectionStyle = UITableViewCellSelectionStyleNone;
-    if (ip.section == 1) { cell.textLabel.numberOfLines = 0; cell.textLabel.text = [p[@"description"] isKindOfClass:NSString.class] && [p[@"description"] length] ? p[@"description"] : T(@"No description."); }
+    if (ip.section == 1) {
+        cell.textLabel.numberOfLines = 0;
+        NSString *orig = [p[@"description"] isKindOfClass:NSString.class] && [p[@"description"] length] ? p[@"description"] : nil;
+        if (!orig) cell.textLabel.text = T(@"No description.");
+        else {
+            NSString *shown = _showOriginal ? orig : (translate_package_description(p) ?: orig);
+            cell.textLabel.text = shown;
+            if (translate_cached_text(orig)) cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+        }
+    }
     else if (ip.section == 2) { NSArray *f = [self facts][ip.row]; cell.textLabel.text = f[0]; cell.detailTextLabel.text = f[1]; cell.detailTextLabel.adjustsFontSizeToFitWidth = YES; cell.detailTextLabel.minimumScaleFactor = 0.6; }
     else { BOOL settings = prefs_schema(p[@"id"]).count && ip.row == 0; cell.selectionStyle = UITableViewCellSelectionStyleDefault;
         cell.textLabel.text = settings ? T(@"Settings") : T(@"Remove"); cell.textLabel.textColor = settings ? UIColor.labelColor : UIColor.systemRedColor;
@@ -146,6 +160,11 @@ static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *fr
     return cell;
 }
 - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
+    if (s == 1) {
+        NSString *orig = [_package[@"description"] isKindOfClass:NSString.class] ? _package[@"description"] : nil;
+        if (orig.length && translate_cached_text(orig)) return _showOriginal ? T(@"Showing original text. Tap to show translation.") : [NSString stringWithFormat:T(@"Translated by %@. Tap to show original."), translate_status_summary()];
+        return nil;
+    }
     if (s == 3 && [self installed] && [sources_waiting() containsObject:_package[@"id"]]) return T(@"The old version is still running. To start the new one, close jinsb, open it again and tap Inject.");
     if (s != 3 || ![self installed]) return nil;
     if ([_package[@"app"] isKindOfClass:NSString.class]) return T(@"The tweak starts when you inject its app in the Apps tab. Its switch is there too.");
@@ -153,8 +172,14 @@ static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *fr
     return g_rl_ready ? T(@"The tweak is running. Its switch is in the Tweaks tab.") : T(@"The tweak starts with the next Inject. Its switch is in the Tweaks tab.");
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
-    [tv deselectRowAtIndexPath:ip animated:YES]; if (ip.section != 3) return; NSString *identifier = _package[@"id"];
-    if (prefs_schema(identifier).count && ip.row == 0) { TweakPrefsViewController *page = [[TweakPrefsViewController alloc] initWithTweak:identifier]; page.title = _package[@"name"]; [self.navigationController pushViewController:page animated:YES]; }
+    [tv deselectRowAtIndexPath:ip animated:YES];
+    if (ip.section == 1) {
+        NSString *orig = [_package[@"description"] isKindOfClass:NSString.class] ? _package[@"description"] : nil;
+        if (orig.length && translate_cached_text(orig)) { _showOriginal = !_showOriginal; [tv reloadSections:[NSIndexSet indexSetWithIndex:1] withRowAnimation:UITableViewRowAnimationFade]; }
+        return;
+    }
+    if (ip.section != 3) return; NSString *identifier = _package[@"id"];
+    if (prefs_schema(identifier).count && ip.row == 0) { TweakPrefsViewController *page = [[TweakPrefsViewController alloc] initWithTweak:identifier]; page.title = translate_package_name(_package); [self.navigationController pushViewController:page animated:YES]; }
     else sources_uninstall(identifier);
 }
 - (void)install {
@@ -167,23 +192,59 @@ static void show_package(SourceCell *cell, NSDictionary *p, UIViewController *fr
 UISearchController *search_field(UIViewController *page, UIViewController *results, id<UISearchResultsUpdating> updater, NSString *placeholder) {
     UISearchController *s = [[UISearchController alloc] initWithSearchResultsController:results]; s.searchResultsUpdater = updater; s.obscuresBackgroundDuringPresentation = results != nil; s.searchBar.placeholder = placeholder;
     s.searchBar.autocapitalizationType = UITextAutocapitalizationTypeNone; s.searchBar.autocorrectionType = UITextAutocorrectionTypeNo;
-    page.navigationItem.searchController = s; page.navigationItem.hidesSearchBarWhenScrolling = NO; page.navigationItem.preferredSearchBarPlacement = UINavigationItemSearchBarPlacementStacked; page.definesPresentationContext = YES; return s;
+    page.navigationItem.searchController = s;
+    page.navigationItem.hidesSearchBarWhenScrolling = NO;
+    page.navigationItem.preferredSearchBarPlacement = UINavigationItemSearchBarPlacementStacked;
+    page.navigationItem.searchBarPlacementAllowsToolbarIntegration = NO;
+    page.definesPresentationContext = YES;
+    return s;
 }
 // What a search finds, in every source or in one. Shown over the page with the search field.
-@interface FoundViewController : UITableViewController <UISearchResultsUpdating>
+@interface FoundViewController : UITableViewController <UISearchResultsUpdating, UISearchBarDelegate>
 @property (nonatomic, copy) NSString *url;              // nil: every source
 @property (nonatomic, weak) UIViewController *page;
 @end
 @implementation FoundViewController { NSString *_query; NSArray<NSDictionary *> *_found; NSDictionary<NSString *, NSString *> *_names; }
 - (void)viewDidLoad {
     [super viewDidLoad]; [self.tableView registerClass:SourceCell.class forCellReuseIdentifier:@"f"]; self.tableView.rowHeight = UITableViewAutomaticDimension; self.tableView.estimatedRowHeight = 76; self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
-    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(reload) name:SourcesChanged object:nil];
+    [self refreshNames];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(onSourcesChanged) name:SourcesChanged object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(reloadIfVisible) name:TranslationDidUpdate object:nil];
 }
-- (void)updateSearchResultsForSearchController:(UISearchController *)s {
-    NSString *q = [s.searchBar.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]; if ([q isEqual:_query]) return; _query = q; [self reload]; if (_found.count) [self.tableView scrollToRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0] atScrollPosition:UITableViewScrollPositionTop animated:NO]; }
+- (void)refreshNames {
+    NSMutableDictionary *names = [NSMutableDictionary dictionary];
+    for (NSDictionary *s in sources_all()) names[s[@"url"]] = s[@"name"];
+    _names = names;
+}
+- (void)onSourcesChanged {
+    [self refreshNames];
+    if (_query.length) [self reload];
+}
+- (void)reloadIfVisible {
+    if (_found.count && self.viewIfLoaded.window) [self.tableView reloadData];
+}
+- (void)applyQuery:(NSString *)text active:(BOOL)active {
+    NSString *q = [text ?: @"" stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if ([q isEqual:_query ?: @""]) return;
+    _query = q;
+    if (!q.length) {
+        if (!_found.count) return;
+        _found = @[];
+        if (!active) {
+            dispatch_async(dispatch_get_main_queue(), ^{ [self.tableView reloadData]; });
+        } else {
+            [self.tableView reloadData];
+        }
+        return;
+    }
+    [self reload];
+    if (_found.count && active) [self.tableView scrollToRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0] atScrollPosition:UITableViewScrollPositionTop animated:NO];
+}
+- (void)updateSearchResultsForSearchController:(UISearchController *)s { [self applyQuery:s.searchBar.text active:s.isActive]; }
+- (void)searchBarSearchButtonClicked:(UISearchBar *)searchBar { [self applyQuery:searchBar.text active:YES]; [searchBar resignFirstResponder]; }
 - (void)reload {
-    NSMutableDictionary *names = [NSMutableDictionary dictionary]; for (NSDictionary *s in sources_all()) names[s[@"url"]] = s[@"name"]; _names = names;
-    _found = _query.length ? sources_search(_query, _url) : @[]; [self.tableView reloadData];
+    _found = _query.length ? sources_search(_query, _url) : @[];
+    [self.tableView reloadData];
 }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return _found.count; }
 - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s { return _query.length && !_found.count ? T(@"Nothing found.") : nil; }
@@ -195,7 +256,8 @@ UISearchController *search_field(UIViewController *page, UIViewController *resul
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip { [tv deselectRowAtIndexPath:ip animated:YES]; [self.page.navigationController pushViewController:[[PackageViewController alloc] initWithPackage:_found[ip.row]] animated:YES]; }
 @end
 static UISearchController *search_sources(UIViewController *page, NSString *url) {
-    FoundViewController *f = [[FoundViewController alloc] initWithStyle:UITableViewStyleInsetGrouped]; f.url = url; f.page = page; return search_field(page, f, f, url ? T(@"Search this source") : T(@"Search all sources"));
+    FoundViewController *f = [[FoundViewController alloc] initWithStyle:UITableViewStyleInsetGrouped]; f.url = url; f.page = page;
+    UISearchController *s = search_field(page, f, f, url ? T(@"Search this source") : T(@"Search all sources")); s.searchBar.delegate = f; return s;
 }
 
 // ---------------- a source's packages ----------------
@@ -205,8 +267,11 @@ static UISearchController *search_sources(UIViewController *page, NSString *url)
 @implementation PackagesViewController { NSDictionary *_source; NSArray<NSString *> *_sections; NSDictionary<NSString *, NSArray *> *_bySection; }
 - (instancetype)initWithURL:(NSString *)url { if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) _url = [url copy]; return self; }
 - (void)viewDidLoad {
-    [super viewDidLoad]; [self.tableView registerClass:SourceCell.class forCellReuseIdentifier:@"p"]; self.tableView.rowHeight = UITableViewAutomaticDimension; self.tableView.estimatedRowHeight = 76;
-    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(reload) name:SourcesChanged object:nil]; search_sources(self, _url); [self reload];
+    [super viewDidLoad]; [self.tableView registerClass:SourceCell.class forCellReuseIdentifier:@"p"]; self.tableView.rowHeight = UITableViewAutomaticDimension; self.tableView.estimatedRowHeight = 76; self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(reload) name:SourcesChanged object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(reload) name:TranslationDidUpdate object:nil];
+    search_sources(self, _url);
+    [self reload];
 }
 - (void)reload {
     _source = nil; for (NSDictionary *s in sources_all()) if ([s[@"url"] isEqualToString:_url]) _source = s;
@@ -218,7 +283,11 @@ static UISearchController *search_sources(UIViewController *page, NSString *url)
 }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return MAX(1, (NSInteger)_sections.count); }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return _sections.count ? (NSInteger)_bySection[_sections[s]].count : 0; }
-- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s { return _sections.count ? _sections[s] : nil; }
+- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s {
+    if (!_sections.count) return nil;
+    NSString *sec = _sections[s]; NSString *local = T(sec);
+    return ![local isEqualToString:sec] ? local : translate_text(sec, TranslateScopeSection);
+}
 - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
     if (_sections.count) { if (s != (NSInteger)_sections.count - 1) return nil; NSMutableArray *a = [NSMutableArray array]; if ([_source[@"description"] length]) [a addObject:_source[@"description"]];
         if (_source[@"error"]) [a addObject:[NSString stringWithFormat:T(@"This source could not be refreshed, the list may be old: %@."), _source[@"error"]]]; return a.count ? [a componentsJoinedByString:@"\n\n"] : nil; }
@@ -233,15 +302,139 @@ static UISearchController *search_sources(UIViewController *page, NSString *url)
 }
 @end
 
+// ---------------- batch add sources ----------------
+@interface AddSourcesViewController : UIViewController <UITextViewDelegate>
+@end
+@implementation AddSourcesViewController {
+    UITextView *_textView;
+    UILabel *_placeholder;
+}
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.title = T(@"Add a source");
+    self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
+    self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:T(@"Cancel") style:UIBarButtonItemStylePlain target:self action:@selector(cancel)];
+    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:T(@"Add") style:UIBarButtonItemStyleProminent target:self action:@selector(submit)];
+
+    UILabel *hint = [UILabel new];
+    hint.translatesAutoresizingMaskIntoConstraints = NO;
+    hint.font = scaled(13, UIFontWeightRegular, UIFontTextStyleFootnote);
+    hint.textColor = UIColor.secondaryLabelColor;
+    hint.numberOfLines = 0;
+    hint.text = T(@"Enter one source address per line. Tweaks from a source work on SpringBoard like the built-in ones: add only sources you trust. Cydia and Sileo repos do not work.");
+
+    UIView *card = [UIView new];
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    card.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor;
+    card.layer.cornerRadius = 12;
+    card.layer.masksToBounds = YES;
+
+    _textView = [UITextView new];
+    _textView.translatesAutoresizingMaskIntoConstraints = NO;
+    _textView.backgroundColor = UIColor.clearColor;
+    _textView.font = [UIFont monospacedSystemFontOfSize:14 weight:UIFontWeightRegular];
+    _textView.keyboardType = UIKeyboardTypeURL;
+    _textView.autocapitalizationType = UITextAutocapitalizationTypeNone;
+    _textView.autocorrectionType = UITextAutocorrectionTypeNo;
+    _textView.spellCheckingType = UITextSpellCheckingTypeNo;
+    _textView.textContainerInset = UIEdgeInsetsMake(12, 10, 12, 10);
+    _textView.delegate = self;
+
+    _placeholder = [UILabel new];
+    _placeholder.translatesAutoresizingMaskIntoConstraints = NO;
+    _placeholder.font = _textView.font;
+    _placeholder.textColor = UIColor.tertiaryLabelColor;
+    _placeholder.numberOfLines = 0;
+    _placeholder.text = @"https://example.com/repo\nhttps://example.com/repo2";
+
+    UILabel *foot = [UILabel new];
+    foot.translatesAutoresizingMaskIntoConstraints = NO;
+    foot.font = scaled(12, UIFontWeightRegular, UIFontTextStyleFootnote);
+    foot.textColor = UIColor.secondaryLabelColor;
+    foot.numberOfLines = 0;
+    foot.text = T(@"Empty lines and duplicates are skipped automatically.");
+
+    [card addSubview:_textView];
+    [card addSubview:_placeholder];
+    [self.view addSubview:hint];
+    [self.view addSubview:card];
+    [self.view addSubview:foot];
+
+    UILayoutGuide *g = self.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [hint.topAnchor constraintEqualToAnchor:g.topAnchor constant:14],
+        [hint.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:20],
+        [hint.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-20],
+        [card.topAnchor constraintEqualToAnchor:hint.bottomAnchor constant:12],
+        [card.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:16],
+        [card.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-16],
+        [card.heightAnchor constraintEqualToConstant:190],
+        [_textView.topAnchor constraintEqualToAnchor:card.topAnchor],
+        [_textView.bottomAnchor constraintEqualToAnchor:card.bottomAnchor],
+        [_textView.leadingAnchor constraintEqualToAnchor:card.leadingAnchor],
+        [_textView.trailingAnchor constraintEqualToAnchor:card.trailingAnchor],
+        [_placeholder.topAnchor constraintEqualToAnchor:_textView.topAnchor constant:12],
+        [_placeholder.leadingAnchor constraintEqualToAnchor:_textView.leadingAnchor constant:15],
+        [_placeholder.trailingAnchor constraintEqualToAnchor:_textView.trailingAnchor constant:-15],
+        [foot.topAnchor constraintEqualToAnchor:card.bottomAnchor constant:8],
+        [foot.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:20],
+        [foot.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-20],
+    ]];
+}
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    [_textView becomeFirstResponder];
+}
+- (void)textViewDidChange:(UITextView *)textView {
+    _placeholder.hidden = textView.text.length > 0;
+}
+- (void)cancel {
+    [self.view endEditing:YES];
+    [self dismissViewControllerAnimated:YES completion:nil];
+}
+- (void)submit {
+    [self.view endEditing:YES];
+    NSArray<NSString *> *rawLines = [_textView.text componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet];
+    NSUInteger added = 0, skipped = 0;
+    NSMutableArray<NSString *> *invalid = [NSMutableArray array];
+    for (NSString *raw in rawLines) {
+        NSString *line = [raw stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if (!line.length || [line hasPrefix:@"#"] || [line hasPrefix:@"//"]) continue;
+        NSString *err = sources_add(line);
+        if (!err) added++;
+        else if ([err isEqualToString:T(@"That source is already in the list.")]) skipped++;
+        else [invalid addObject:line];
+    }
+    if (!added && !skipped && !invalid.count) {
+        show_error(self, T(@"Not added"), T(@"Please enter at least one source address."));
+        return;
+    }
+    UIViewController *presenter = self.presentingViewController;
+    [self dismissViewControllerAnimated:YES completion:^{
+        if ((skipped || invalid.count) && presenter) {
+            NSMutableArray<NSString *> *parts = [NSMutableArray array];
+            if (added) [parts addObject:[NSString stringWithFormat:T(@"Added: %lu"), (unsigned long)added]];
+            if (skipped) [parts addObject:[NSString stringWithFormat:T(@"Already in list: %lu"), (unsigned long)skipped]];
+            if (invalid.count) [parts addObject:[NSString stringWithFormat:T(@"Invalid: %lu\n%@"), (unsigned long)invalid.count, [invalid componentsJoinedByString:@"\n"]]];
+            show_error(presenter, added ? T(@"Sources updated") : T(@"Not added"), [parts componentsJoinedByString:@"\n\n"]);
+        }
+    }];
+}
+@end
+
 // ---------------- the list of sources ----------------
 // Above the sources: the updates, when there are any.
 @implementation SourcesViewController { NSArray<NSDictionary *> *_sources, *_updates; NSArray<NSString *> *_waiting; BOOL _updating; }
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title = T(@"Sources"); [self.tableView registerClass:SourceCell.class forCellReuseIdentifier:@"s"]; [self.tableView registerClass:SourceCell.class forCellReuseIdentifier:@"u"]; self.tableView.rowHeight = UITableViewAutomaticDimension; self.tableView.estimatedRowHeight = 76;
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd target:self action:@selector(add)];
+    UIBarButtonItem *add = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd target:self action:@selector(add)];
+    self.navigationItem.rightBarButtonItem = add;
     self.refreshControl = [UIRefreshControl new]; [self.refreshControl addTarget:self action:@selector(refresh) forControlEvents:UIControlEventValueChanged];
-    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(reload) name:SourcesChanged object:nil]; search_sources(self, nil); [self reload];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(onSourcesChanged) name:SourcesChanged object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(reload) name:TranslationDidUpdate object:nil];
+    search_sources(self, nil);
+    [self onSourcesChanged];
     sources_refresh(nil);
     // unattended runs: "source=<url>" adds a source, "install=<id>" installs that package from whichever source has it,
     // "show=packages" opens the built-in source, "show=source:<url>" another one, "show=package:<id>" one package, "forget=<url>" removes
@@ -260,6 +453,10 @@ static UISearchController *search_sources(UIViewController *page, NSString *url)
         if ([arg hasPrefix:@"show=package:"]) { NSDictionary *p = sources_available_package([arg substringFromIndex:13]); if (p) [self.navigationController pushViewController:[[PackageViewController alloc] initWithPackage:p] animated:NO]; }
     }
 }
+- (void)onSourcesChanged {
+    [self reload];
+    translate_preheat_sources();
+}
 - (void)reload {
     _sources = sources_all(); _updates = sources_updates(); _waiting = sources_waiting(); [self.tableView reloadData];
     self.navigationController.tabBarItem.badgeValue = _updates.count ? @(_updates.count).stringValue : nil;
@@ -271,12 +468,9 @@ static UISearchController *search_sources(UIViewController *page, NSString *url)
 }
 - (void)refresh { __weak typeof(self) me = self; sources_refresh(^{ [me.refreshControl endRefreshing]; }); }
 - (void)add {
-    UIAlertController *a = [UIAlertController alertControllerWithTitle:T(@"Add a source") message:T(@"The address of a source. Tweaks from a source work on SpringBoard like the built-in ones: add only sources you trust. Cydia and Sileo repos do not work.") preferredStyle:UIAlertControllerStyleAlert];
-    [a addTextFieldWithConfigurationHandler:^(UITextField *f) { f.placeholder = @"https://example.com/repo"; f.keyboardType = UIKeyboardTypeURL; f.autocapitalizationType = UITextAutocapitalizationTypeNone; f.autocorrectionType = UITextAutocorrectionTypeNo; }];
-    __weak typeof(self) me = self; __weak UIAlertController *wa = a;
-    [a addAction:[UIAlertAction actionWithTitle:T(@"Add") style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { NSString *error = sources_add(wa.textFields.firstObject.text ?: @""); if (error) show_error(me, T(@"Not added"), error); }]];
-    [a addAction:[UIAlertAction actionWithTitle:T(@"Cancel") style:UIAlertActionStyleCancel handler:nil]];
-    [self presentViewController:a animated:YES completion:nil];
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:[AddSourcesViewController new]];
+    nav.modalPresentationStyle = UIModalPresentationPageSheet;
+    [self presentViewController:nav animated:YES completion:nil];
 }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return [self isUpdates:0] ? 2 : 1; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return ![self isUpdates:s] ? _sources.count : _updates.count > 1 ? _updates.count + 1 : _updates.count; }       // (the last row: update all)
