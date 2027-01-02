@@ -36,7 +36,12 @@ static NSMutableDictionary<NSString *, NSNumber *> *tweaks(void) { static NSMuta
 static NSNumber *state(NSString *identifier) { NSMutableDictionary *d = tweaks(); @synchronized (d) { return d[identifier]; } }        // ... but this is asked from anywhere: nil = not there, else on or off
 static void set_state(NSString *identifier, NSNumber *on) { NSMutableDictionary *d = tweaks(); @synchronized (d) { if (on) d[identifier] = on; else [d removeObjectForKey:identifier]; } }
 
-BOOL rl_resident_wanted(void) { return ![[NSUserDefaults.standardUserDefaults objectForKey:kResident] isEqual:@NO]; }
+BOOL rl_resident_wanted(void) {
+#ifdef RL_APP_ENGINE                          // Not in the keyboard (no exception port there, see Inject.m): iOS refuses thread_get_state() in it (KERN_DENIED), and the
+    extern uint64_t g_inj_excname; if (!g_inj_excname) return NO;       // garbage collector of JavaScriptCore ends the process then, some seconds after the first script (#167)
+#endif
+    return ![[NSUserDefaults.standardUserDefaults objectForKey:kResident] isEqual:@NO];
+}
 
 // ---------------- JavaScript there ----------------
 static NSString *js(NSString *code) {         // the result as text; nil = an exception (logged) or no answer
