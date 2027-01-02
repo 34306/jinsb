@@ -67,11 +67,13 @@ static NSDictionary<NSString *, NSArray<NSDictionary *> *> *Schema(void) {
         ],
         @"RealActionButton": @[
             CH(@"single", @"One press", @"Flashlight", @"Nothing", @"As when held", @"Flashlight", @"Camera", @"Silent mode", @"Screenshot", @"Lock", @"ClipLog", @"App", @"Shortcut"),
-            TX(@"singleTarget", @"App or shortcut", @""),
+            row(@"singleTarget", @"App or shortcut", PrefText, @"", @{ @"shortcutsFor": @"single", @"shortcutID": @"singleTargetID" }),
+            row(@"singleTargetID", @"", PrefHidden, @"", nil),
             CH(@"double", @"Two presses", @"Camera", @"Nothing", @"As when held", @"Flashlight", @"Camera", @"Silent mode", @"Screenshot", @"Lock", @"ClipLog", @"App", @"Shortcut"),
-            TX(@"doubleTarget", @"App or shortcut", @""),
+            row(@"doubleTarget", @"App or shortcut", PrefText, @"", @{ @"shortcutsFor": @"double", @"shortcutID": @"doubleTargetID" }),
+            row(@"doubleTargetID", @"", PrefHidden, @"", nil),
             SL(@"timeout", @"Time for the second press (s)", 0.3, 0.2, 1, 0.05),
-            NOTE(@"Holding the button does what is set in iOS. For \"App\" enter the bundle identifier (com.google.ios.youtube), for \"Shortcut\" its name."),
+            NOTE(@"Holding the button does what is set in iOS. For \"App\" enter the bundle identifier (com.google.ios.youtube), for \"Shortcut\" its name, or choose it from the list."),
         ],
         @"ClipLog": @[
             SW(@"images", @"Keep images", YES),
