@@ -6,21 +6,27 @@
 #import "Script.h"
 #import "AppInject.h"
 #import "Resident.h"
+#import "Translate.h"
 
 // ---------------- one tweak's settings ----------------
 @interface TweakPrefsViewController () <UITextFieldDelegate>
 @property (nonatomic, copy) NSString *tweak;
 @end
 
-@implementation TweakPrefsViewController { NSArray<NSDictionary *> *_rows; }
+@implementation TweakPrefsViewController { NSArray<NSDictionary *> *_rows; BOOL _fromSource; }
 - (instancetype)initWithTweak:(NSString *)tweak {
-    if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) { _tweak = [tweak copy]; _rows = prefs_schema(tweak) ?: @[]; self.title = tweak; }
+    if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) { _tweak = [tweak copy]; _rows = prefs_schema(tweak) ?: @[]; _fromSource = sources_installed_package(tweak) != nil; self.title = tweak; }
     return self;
 }
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:T(@"Defaults") style:UIBarButtonItemStylePlain target:self action:@selector(defaults)];
+    if (_fromSource) [NSNotificationCenter.defaultCenter addObserver:self.tableView selector:@selector(reloadData) name:TranslationDidUpdate object:nil];
+}
+- (NSString *)labelText:(NSString *)raw {
+    NSString *local = T(raw);
+    return _fromSource && [local isEqualToString:raw] ? translate_text(raw, TranslateScopeSettings) : local;
 }
 - (void)defaults {
     [self.view endEditing:YES]; UIAlertController *a = [UIAlertController alertControllerWithTitle:T(@"Reset all settings of this tweak?") message:nil preferredStyle:UIAlertControllerStyleAlert];
@@ -28,7 +34,7 @@
     [a addAction:[UIAlertAction actionWithTitle:T(@"Cancel") style:UIAlertActionStyleCancel handler:nil]]; [self presentViewController:a animated:YES completion:nil];
 }
 - (NSArray<NSDictionary *> *)settings { return [_rows filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSDictionary *r, id b) { return [r[@"kind"] integerValue] != PrefNote; }]]; }
-- (NSString *)notes { NSMutableArray *a = [NSMutableArray array]; for (NSDictionary *r in _rows) if ([r[@"kind"] integerValue] == PrefNote) [a addObject:T(r[@"title"])]; return [a componentsJoinedByString:@"\n"]; }
+- (NSString *)notes { NSMutableArray *a = [NSMutableArray array]; for (NSDictionary *r in _rows) if ([r[@"kind"] integerValue] == PrefNote) [a addObject:[self labelText:r[@"title"]]]; return [a componentsJoinedByString:@"\n"]; }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return 1; }
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return [self settings].count; }
 - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s { return [self notes]; }
@@ -39,7 +45,7 @@ static NSString *number_text(double v, double step) {       // as many decimals 
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
     NSDictionary *r = [self settings][ip.row]; NSString *key = r[@"key"]; PrefKind kind = [r[@"kind"] integerValue]; id value = prefs_get(_tweak, key);
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
-    cell.selectionStyle = UITableViewCellSelectionStyleNone; cell.textLabel.text = T(r[@"title"]); cell.textLabel.numberOfLines = 0;
+    cell.selectionStyle = UITableViewCellSelectionStyleNone; cell.textLabel.text = [self labelText:r[@"title"]]; cell.textLabel.numberOfLines = 0;
     __weak typeof(self) me = self; NSString *tweak = _tweak;
     if (kind == PrefSwitch) {
         UISwitch *sw = [UISwitch new]; sw.on = [value boolValue];
@@ -50,7 +56,7 @@ static NSString *number_text(double v, double step) {       // as many decimals 
         double lo = [r[@"min"] doubleValue], hi = [r[@"max"] doubleValue], step = [r[@"step"] doubleValue] ?: 1;
         cell.textLabel.text = nil;
         UILabel *title = [UILabel new], *shown = [UILabel new]; UISlider *slider = [UISlider new];
-        title.text = T(r[@"title"]); title.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody]; title.numberOfLines = 0;
+        title.text = [self labelText:r[@"title"]]; title.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody]; title.numberOfLines = 0;
         shown.text = number_text([value doubleValue], step); shown.textColor = UIColor.secondaryLabelColor; shown.font = [UIFont monospacedDigitSystemFontOfSize:17 weight:UIFontWeightRegular];
         [shown setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
         slider.minimumValue = lo; slider.maximumValue = hi; slider.value = [value doubleValue];
@@ -86,10 +92,32 @@ static NSString *number_text(double v, double step) {       // as many decimals 
 @end
 
 // ---------------- the list of tweaks ----------------
-// The tweaks that are on, and under them one row that opens the list of those that are off. Both hold the tweaks compiled
-// into the app and the ones installed from sources (Sources.m). A tweak of the second kind is known by its package
-// identifier; its row shows the package's name and icon.
-static NSString *const kShowOff = @"showTweaksThatAreOff";
+// Tweaks compiled into the app and ones installed from sources (Sources.m), grouped by category so tweaks that affect
+// the same area appear together. Built-in tweaks use the categories below; source tweaks use their package "section"
+// (falling back to "Tweaks"). Within each category, enabled tweaks are listed first.
+static NSArray<NSString *> *category_order(void) {
+    return @[@"Status Bar", @"Home Screen", @"Dock", @"Appearance", @"Keyboard", @"Multitasking", @"System"];
+}
+static NSString *builtin_category(NSString *name) {
+    static NSDictionary<NSString *, NSString *> *map; static dispatch_once_t once;
+    dispatch_once(&once, ^{ map = @{
+        @"2nd": @"Status Bar", @"NetHUD": @"Status Bar",
+        @"Atria": @"Home Screen", @"Cylinder": @"Home Screen",
+        @"Dock5": @"Dock", @"DuoMirror": @"Dock",
+        @"Themes": @"Appearance", @"Fonts": @"Appearance",
+        @"KeyboardStyle": @"Keyboard", @"ClipLog": @"Keyboard",
+        @"MilkyWay": @"Multitasking",
+        @"RealActionButton": @"System",
+    }; });
+    return map[name] ?: @"Tweaks";
+}
+static NSString *canonical_category(NSString *raw) {
+    NSString *s = [raw isKindOfClass:NSString.class] ? [raw stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] : @"";
+    if (!s.length) return @"Tweaks";
+    for (NSString *known in [category_order() arrayByAddingObject:@"Tweaks"])
+        if ([s caseInsensitiveCompare:known] == NSOrderedSame) return known;
+    return s;
+}
 static UIImage *tweak_icon(UIImage *image) {        // 32 pt; nil: a placeholder, so that all names begin at the same place
     CGRect r = CGRectMake(0, 0, 32, 32);
     return [[[UIGraphicsImageRenderer alloc] initWithSize:r.size] imageWithActions:^(UIGraphicsImageRendererContext *x) {
@@ -100,35 +128,74 @@ static UIImage *tweak_icon(UIImage *image) {        // 32 pt; nil: a placeholder
 }
 @interface TweaksViewController () <UISearchResultsUpdating>
 @end
-@implementation TweaksViewController { NSArray<NSString *> *_names, *_on, *_off; NSArray<NSDictionary *> *_installed; NSDictionary<NSString *, NSDictionary *> *_packages; NSString *_query; }
+@implementation TweaksViewController { NSArray<NSString *> *_names, *_sections; NSDictionary<NSString *, NSArray<NSString *> *> *_bySection; NSArray<NSDictionary *> *_installed; NSDictionary<NSString *, NSDictionary *> *_packages; NSString *_query; }
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title = T(@"Tweaks");
     NSMutableArray *a = [NSMutableArray array]; for (NSString *n in rl_tweak_names()) if (![n isEqualToString:@"selftest"] && rl_tweak_fits(n)) [a addObject:n]; _names = a;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(reload) name:SourcesChanged object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(reload) name:TranslationDidUpdate object:nil];
     UISearchController *s = search_field(self, nil, self, T(@"Search installed tweaks")); self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
+    [self showAllButton];
     for (NSString *arg in NSProcessInfo.processInfo.arguments) if ([arg hasPrefix:@"search="]) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ s.active = YES; s.searchBar.text = [arg substringFromIndex:7]; });
 }
 - (void)updateSearchResultsForSearchController:(UISearchController *)s {
-    NSString *q = [s.searchBar.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]; if ([q isEqual:_query ?: @""]) return; _query = q.length ? q : nil; [self sort]; [self.tableView reloadData]; }
+    NSString *q = [s.searchBar.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    NSString *next = q.length ? q : nil;
+    if ([next ?: @"" isEqualToString:_query ?: @""]) return;
+    _query = next;
+    if (!s.isActive) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [self sort];
+            [self.tableView reloadData];
+        });
+        return;
+    }
+    [self sort];
+    [self.tableView reloadData];
+}
 // Turning everything off and on again: to find out whether a tweak causes a problem. What was on is kept until then.
 static NSString *const kWereOn = @"tweaksWereOn";
 - (NSArray<NSString *> *)shown { return [_names arrayByAddingObjectsFromArray:[_installed valueForKey:@"id"] ?: @[]]; }
 - (NSArray<NSString *> *)on { return [[self shown] filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSString *n, id b) { return rl_tweak_on(n); }]]; }
 - (NSDictionary *)package:(NSString *)name { return name ? _packages[name] : nil; }
 - (NSString *)title:(NSString *)name { return [self package:name][@"name"] ?: name; }
-- (void)sort {
-    NSArray *all = [[self shown] sortedArrayUsingComparator:^NSComparisonResult(NSString *a, NSString *b) { return [[self title:a] localizedCaseInsensitiveCompare:[self title:b]]; }];
-    if (_query) all = [all filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSString *n, id b) { NSDictionary *p = [self package:n]; return sources_match(p ? sources_words(p) : n, self->_query); }]];
-    _on = [all filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSString *n, id b) { return rl_tweak_on(n); }]];
-    _off = [all filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSString *n, id b) { return !rl_tweak_on(n); }]];
+- (NSString *)category:(NSString *)name {
+    NSDictionary *p = [self package:name];
+    return p ? canonical_category(p[@"section"]) : builtin_category(name);
 }
-- (void)moved {            // a switch was changed: its row goes to the other list
-    NSArray *on = _on, *off = _off; [self sort]; if ([on isEqual:_on] && [off isEqual:_off]) return;
+- (void)sort {
+    NSArray *all = [self shown];
+    if (_query) all = [all filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSString *n, id b) {
+        NSDictionary *p = [self package:n]; NSString *cat = [self category:n]; NSString *catText = [NSString stringWithFormat:@"%@\n%@", cat, T(cat)];
+        NSString *words = p ? [NSString stringWithFormat:@"%@\n%@", sources_words(p), catText] : [NSString stringWithFormat:@"%@\n%@", n, catText];
+        return sources_match(words, self->_query); }]];
+    NSMutableDictionary<NSString *, NSMutableArray<NSString *> *> *by = [NSMutableDictionary dictionary];
+    for (NSString *n in all) { NSString *cat = [self category:n]; if (!by[cat]) by[cat] = [NSMutableArray array]; [by[cat] addObject:n]; }
+    for (NSString *k in by) [by[k] sortUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+        BOOL onA = rl_tweak_on(a), onB = rl_tweak_on(b);
+        if (onA != onB) return onA ? NSOrderedAscending : NSOrderedDescending;
+        return [[self title:a] localizedCaseInsensitiveCompare:[self title:b]]; }];
+    NSArray<NSString *> *order = category_order();
+    _sections = [by.allKeys sortedArrayUsingComparator:^NSComparisonResult(NSString *a, NSString *b) {
+        NSUInteger ia = [order indexOfObject:a], ib = [order indexOfObject:b];
+        if ([a isEqualToString:@"Tweaks"] && ![b isEqualToString:@"Tweaks"]) return NSOrderedDescending;
+        if ([b isEqualToString:@"Tweaks"] && ![a isEqualToString:@"Tweaks"]) return NSOrderedAscending;
+        if (ia != NSNotFound && ib != NSNotFound) return ia < ib ? NSOrderedAscending : NSOrderedDescending;
+        if (ia != NSNotFound) return NSOrderedAscending;
+        if (ib != NSNotFound) return NSOrderedDescending;
+        return [T(a) localizedCaseInsensitiveCompare:T(b)]; }];
+    _bySection = by;
+}
+- (void)moved {            // a switch was changed: keep enabled tweaks at the top of their category and refresh counts
+    [self sort];
     [UIView transitionWithView:self.tableView duration:0.25 options:UIViewAnimationOptionTransitionCrossDissolve | UIViewAnimationOptionAllowUserInteraction animations:^{ [self.tableView reloadData]; } completion:nil];
 }
-- (BOOL)open { return _query || !_on.count || [NSUserDefaults.standardUserDefaults boolForKey:kShowOff]; }       // (nothing is on: nothing to hide the others for)
-- (NSString *)tweakAt:(NSIndexPath *)ip { return !ip.section ? (_on.count ? _on[ip.row] : nil) : ip.row ? _off[ip.row - 1] : nil; }      // nil: the row that opens the list, or "no tweak is on"
+- (NSString *)tweakAt:(NSIndexPath *)ip {
+    if (ip.section < 0 || ip.section >= (NSInteger)_sections.count) return nil;
+    NSArray<NSString *> *items = _bySection[_sections[ip.section]];
+    return ip.row >= 0 && ip.row < (NSInteger)items.count ? items[ip.row] : nil;
+}
 - (void)showAllButton {
     BOOL any = [self on].count > 0, back = !any && [NSUserDefaults.standardUserDefaults arrayForKey:kWereOn].count > 0;
     self.navigationItem.rightBarButtonItem = any || back ? [[UIBarButtonItem alloc] initWithTitle:any ? T(@"Turn All Off") : T(@"Turn Back On") style:UIBarButtonItemStylePlain target:self action:any ? @selector(allOff) : @selector(backOn)] : nil;
@@ -152,9 +219,14 @@ static NSString *const kWereOn = @"tweaksWereOn";
     _installed = a; _packages = [NSDictionary dictionaryWithObjects:a forKeys:[a valueForKey:@"id"]]; [self sort]; [self.tableView reloadData]; [self showAllButton];
 }
 - (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; [self reload]; }
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return _off.count ? 2 : 1; }
-- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return s ? ([self open] ? _off.count + 1 : 1) : MAX(1, _on.count); }
-- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s { return s ? nil : T(@"On"); }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tv { return MAX(1, (NSInteger)_sections.count); }
+- (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)s { return _sections.count ? (NSInteger)_bySection[_sections[s]].count : 1; }
+- (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)s {
+    if (!_sections.count) return nil;
+    NSString *cat = _sections[s]; NSArray<NSString *> *items = _bySection[cat]; NSUInteger active = 0;
+    for (NSString *n in items) if (rl_tweak_on(n)) active++;
+    return active ? [NSString stringWithFormat:@"%@ · %lu/%lu", T(cat), (unsigned long)active, (unsigned long)items.count] : T(cat);
+}
 - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
     if (s != [self numberOfSectionsInTableView:tv] - 1) return nil;
     return rl_resident_wanted() ? [NSString stringWithFormat:@"%@\n\n%@", T(@"2nd, NetHUD, ClipLog, RealActionButton and Themes stay without this app where that is possible, and then follow their switch at once. For the others a switch chooses what the next Inject starts, and a running one stays until this app ends. Settings apply at once."), T(@"A tweak from a source starts and stops with its switch. Swipe a row to remove it.")]
@@ -162,14 +234,11 @@ static NSString *const kWereOn = @"tweaksWereOn";
 }
 - (UITableViewCell *)tableView:(UITableView *)tv cellForRowAtIndexPath:(NSIndexPath *)ip {
     NSString *name = [self tweakAt:ip]; if (!name) {
-        UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
-        if (!ip.section) { cell.textLabel.text = !_query ? T(@"No tweak is on") : _off.count ? T(@"None of them is on") : T(@"Nothing found."); cell.textLabel.textColor = UIColor.secondaryLabelColor; cell.selectionStyle = UITableViewCellSelectionStyleNone; return cell; }
-        BOOL open = [self open]; cell.textLabel.text = T(@"Off"); cell.detailTextLabel.text = @(_off.count).stringValue; if (!_on.count || _query) { cell.selectionStyle = UITableViewCellSelectionStyleNone; return cell; }
-        UIImageView *arrow = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:open ? @"chevron.down" : @"chevron.right" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightSemibold]]];
-        arrow.tintColor = UIColor.tertiaryLabelColor; cell.accessoryView = arrow; cell.accessibilityTraits |= UIAccessibilityTraitButton; cell.accessibilityValue = [NSString stringWithFormat:@"%lu, %@", (unsigned long)_off.count, open ? T(@"expanded") : T(@"collapsed")]; return cell; }
+        UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+        cell.textLabel.text = _query ? T(@"Nothing found.") : T(@"No tweak is on"); cell.textLabel.textColor = UIColor.secondaryLabelColor; cell.selectionStyle = UITableViewCellSelectionStyleNone; return cell; }
     NSDictionary *package = [self package:name]; BOOL settings = prefs_schema(name).count > 0;
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
-    cell.textLabel.text = package ? (package[@"name"] ?: name) : name;
+    cell.textLabel.text = package ? (translate_package_name(package) ?: name) : name;
     cell.detailTextLabel.text = [NSString stringWithFormat:@"%@%@", package ? package[@"version"] ?: @"" : T(@"Built in"), settings ? [@" · " stringByAppendingString:T(@"Settings")] : @""]; cell.detailTextLabel.textColor = UIColor.secondaryLabelColor; cell.imageView.image = tweak_icon(nil);
     cell.selectionStyle = settings ? UITableViewCellSelectionStyleDefault : UITableViewCellSelectionStyleNone;
     if (package) { __weak UITableViewCell *weak = cell; sources_icon(package, ^(UIImage *image) { if (image) weak.imageView.image = tweak_icon(image); }); }
@@ -188,8 +257,7 @@ static NSString *const kWereOn = @"tweaksWereOn";
 }
 - (void)tableView:(UITableView *)tv didSelectRowAtIndexPath:(NSIndexPath *)ip {
     [tv deselectRowAtIndexPath:ip animated:YES]; NSString *name = [self tweakAt:ip];
-    if (!name) { if (!ip.section || !_on.count || _query) return; [NSUserDefaults.standardUserDefaults setBool:![self open] forKey:kShowOff]; [tv reloadSections:[NSIndexSet indexSetWithIndex:1] withRowAnimation:UITableViewRowAnimationFade]; return; }
-    if (!prefs_schema(name).count) return;
+    if (!name || !prefs_schema(name).count) return;
     TweakPrefsViewController *page = [[TweakPrefsViewController alloc] initWithTweak:name]; page.title = [self title:name];
     [self.navigationController pushViewController:page animated:YES];
 }

@@ -38,6 +38,7 @@ NSArray<NSDictionary *> *sources_prefs_schema(NSString *identifier);            
 UIContextMenuConfiguration *source_menu(NSString *url, UIViewController *from, UIView *row);
 
 UISearchController *search_field(UIViewController *page, UIViewController *results, id<UISearchResultsUpdating> updater, NSString *placeholder);       // puts a search field on a page
+UIViewController *source_package_controller(NSDictionary *package);
 
 @interface SourcesViewController : UITableViewController      // the "Sources" tab
 @end
