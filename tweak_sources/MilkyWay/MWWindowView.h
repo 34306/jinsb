@@ -13,9 +13,6 @@
 @property (nonatomic, strong) UIButton *maxButton;
 @property (nonatomic, strong) UIView *sizeChanger;
 @property (nonatomic) BOOL isOpen;
-@property (nonatomic) BOOL showsKeyboard;
-@property (nonatomic, strong) UIViewController *sceneViewController;
-@property (nonatomic, strong) UIViewController *keyboardPath;
 @property (nonatomic) CGPoint offset;
 @property (nonatomic) CGPoint prevPos;
 @property (nonatomic) CGRect oldFrame;
@@ -36,5 +33,15 @@
 - (BOOL)applyHostOrientation;
 - (void)followContentOrientation;
 - (CGRect)contentViewFrame;
+
+// Split-screen vertical snapping (MWSnapManager).
+- (void)mw_enterSnapWithFrame:(CGRect)frame safeTop:(CGFloat)safeTop safeBottom:(CGFloat)safeBottom;
+- (void)mw_exitSnap;
+- (void)mw_closeForApplicationTermination;
+
+// Scaling (original full-screen aspect, no reflow) vs Reflow (resize the hosted scene to the window).
+- (BOOL)isScalingMode;
+- (void)setScalingMode:(BOOL)scaling;
+- (void)mw_setScalingFactor:(CGFloat)factor;
 
 @end

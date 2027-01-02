@@ -4,10 +4,11 @@
 #import "MWSceneHelper.h"
 #import "MWBackgrounderManager.h"
 #import "MWThemeManager.h"
-#import "MWKeyboard.h"
+#import <objc/message.h>
 
 #define SCALE_MODE_PLIST @"/var/mobile/Library/Preferences/com.milkyway.reborn.scalemode.plist"
 #define MW_LOG(fmt, ...) NSLog(@"[MilkyWayReborn] " fmt, ##__VA_ARGS__)
+extern void mw_update_home_overlay(void);
 
 // Static retention for RBSAssertions — prevents ARC from releasing them
 static NSMutableDictionary *_activeAssertions = nil;
@@ -144,14 +145,56 @@ static void mw_startFollowingDisplay(void) {
     dispatch_resume(mw_displayTimer);
 }
 
-// Helper: create a windowed view from a bundle ID
+static BOOL mw_is_on_home_screen(void) {
+    @try {
+        id app = [UIApplication sharedApplication];
+        SEL sel = NSSelectorFromString(@"isShowingHomescreen");
+        if (app && [app respondsToSelector:sel])
+            return ((BOOL (*)(id, SEL))objc_msgSend)(app, sel) ? YES : NO;
+    } @catch (id e) {}
+    return YES;
+}
+
+static void mw_simulate_home_button(void) {
+    @try {
+        id app = [UIApplication sharedApplication];
+        SEL returnHome = NSSelectorFromString(@"_returnToHomeScreenWithCompletion:");
+        if (app && [app respondsToSelector:returnHome]) {
+            ((void (*)(id, SEL, id))objc_msgSend)(app, returnHome, ^{});
+            MW_LOG(@"Returned to Home Screen immediately after windowing foreground app");
+            return;
+        }
+        SEL resetHome = NSSelectorFromString(@"_resetToHomeScreen:");
+        if (app && [app respondsToSelector:resetHome]) {
+            ((void (*)(id, SEL, id))objc_msgSend)(app, resetHome, ^{});
+            MW_LOG(@"Reset to Home Screen immediately after windowing foreground app");
+            return;
+        }
+        SEL withCompletion = NSSelectorFromString(@"_simulateHomeButtonPressWithCompletion:");
+        if (app && [app respondsToSelector:withCompletion]) {
+            ((void (*)(id, SEL, id))objc_msgSend)(app, withCompletion, ^{});
+            MW_LOG(@"Simulated Home button press after windowing foreground app");
+            return;
+        }
+        SEL plain = NSSelectorFromString(@"_simulateHomeButtonPress");
+        if (app && [app respondsToSelector:plain]) {
+            ((void (*)(id, SEL))objc_msgSend)(app, plain);
+            MW_LOG(@"Simulated Home button press after windowing foreground app");
+        }
+    } @catch (id e) { MW_LOG(@"home button simulation exception: %@", e); }
+}
+
+// Helper: create a windowed view from a bundle ID (also called by MWSnapManager's status-bar gesture)
 void mw_createWindowForApp(NSString *bundleID, NSString *sceneID) {
     if (!bundleID) return;
     MW_LOG(@"Creating window for %@ (scene: %@)", bundleID, sceneID);
+    BOOL wasInsideApp = !mw_is_on_home_screen();
 
     [[MWBackgrounderManager sharedInstance] setForegroundSceneID:(sceneID ?: bundleID) enabled:YES];
     [[MWBackgrounderManager sharedInstance] setForeground:bundleID enabled:YES];
     [MWSceneHelper wakeUpScene:bundleID];
+    // Leave the app immediately (while the status-bar finger is still down), not only on release.
+    if (wasInsideApp) mw_simulate_home_button();
 
     MWPassthroughWindow *hostWindow = [MWPassthroughWindow sharedInstance];
     if (!hostWindow) {
@@ -306,7 +349,6 @@ void mw_createWindowForApp(NSString *bundleID, NSString *sceneID) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
             [windowView updateLayers];
             [windowView layoutSubviews];
-            mw_keyboard_attach(windowView);
         });
     });
 }
@@ -332,6 +374,11 @@ void mw_createWindowForApp(NSString *bundleID, NSString *sceneID) {
 // ============================================================
 
 %hook SpringBoard
+- (void)_updateHomeScreenPresenceNotification:(id)arg {
+    %orig;
+    mw_update_home_overlay();
+}
+
 - (void)applicationDidFinishLaunching:(id)application {
     %orig;
 
@@ -351,7 +398,7 @@ void mw_createWindowForApp(NSString *bundleID, NSString *sceneID) {
         vc.view.backgroundColor = [UIColor clearColor];
     }
 
-    window.windowLevel = UIWindowLevelStatusBar - 50;      // above the Home Screen, below the keyboard
+    window.windowLevel = kMWHostWindowLevel;
     [MWPassthroughWindow setSharedInstance:window];
     window.hidden = NO;
     mw_startFollowingDisplay();
@@ -380,6 +427,32 @@ void mw_createWindowForApp(NSString *bundleID, NSString *sceneID) {
 }
 %end
 
+
+// ============================================================
+#pragma mark - App switcher visibility: sync Home overlay level
+// ============================================================
+
+%hook SBFluidSwitcherViewController
+- (void)viewWillAppear:(BOOL)animated { %orig; mw_update_home_overlay(); }
+- (void)viewDidAppear:(BOOL)animated { %orig; mw_update_home_overlay(); }
+- (void)viewWillDisappear:(BOOL)animated { %orig; mw_update_home_overlay(); }
+- (void)viewDidDisappear:(BOOL)animated { %orig; mw_update_home_overlay(); }
+%end
+
+%hook SBMainSwitcherViewController
+- (void)viewWillAppear:(BOOL)animated { %orig; mw_update_home_overlay(); }
+- (void)viewDidAppear:(BOOL)animated { %orig; mw_update_home_overlay(); }
+- (void)viewWillDisappear:(BOOL)animated { %orig; mw_update_home_overlay(); }
+- (void)viewDidDisappear:(BOOL)animated { %orig; mw_update_home_overlay(); }
+%end
+
+%hook SBMainSwitcherWindow
+- (void)becomeKeyWindow { %orig; mw_update_home_overlay(); }
+- (void)resignKeyWindow { %orig; mw_update_home_overlay(); }
+- (void)makeKeyAndVisible { %orig; mw_update_home_overlay(); }
+%end
+
+// ============================================================
 // ============================================================
 #pragma mark - App Switcher: Long press to window
 // Hook SBFluidSwitcherItemContainer which HAS appLayout on iOS 26
@@ -488,28 +561,7 @@ void mw_createWindowForApp(NSString *bundleID, NSString *sceneID) {
 }
 %end
 
-// ============================================================
-#pragma mark - FBScene: Force foreground for managed scenes
-// ============================================================
-
-%hook FBScene
-- (void)updateSettings:(id)settings withTransitionContext:(id)ctx completion:(id)completion {
-    MWBackgrounderManager *mgr = [MWBackgrounderManager sharedInstance];
-    if ([mgr shouldKeepForeground:self]) {
-        // ALWAYS let the update through but force foreground=YES
-        // Blocking updates prevents RunningBoard from keeping the process alive
-        @try {
-            id mutableSettings = [settings mutableCopy];
-            if (mutableSettings && [mutableSettings respondsToSelector:@selector(setForeground:)]) {
-                [mutableSettings setForeground:YES];
-                %orig(mutableSettings, ctx, completion);
-                return;
-            }
-        } @catch (NSException *e) {}
-    }
-    %orig;
-}
-%end
+// (FBScene updateSettings hook removed: mutating/hooking these settings while FBScene invalidates traps in _beginUpdate.)
 
 // ============================================================
 #pragma mark - UIMutableApplicationSceneSettings: Force foreground
@@ -571,14 +623,25 @@ void mw_createWindowForApp(NSString *bundleID, NSString *sceneID) {
     if ([self respondsToSelector:@selector(bundleIdentifier)]) {
         NSString *bid = [self bundleIdentifier];
         if (bid) {
-            [mgr setForeground:bid enabled:NO];
+            [mgr clearForegroundForBundleID:bid];
+            [MWSceneHelper unregisterForegroundScene:nil bundleID:bid];
+            [MWSceneHelper stopKeepAliveForBundleID:bid];
+            UIView *hostRoot = [MWPassthroughWindow contentHolder] ?: (UIView *)[MWPassthroughWindow sharedInstance];
+            if (hostRoot) {
+                for (UIView *v in [hostRoot.subviews copy]) {
+                    if ([v isKindOfClass:[MWWindowView class]] &&
+                        [[(MWWindowView *)v bundleIdentifier] isEqualToString:bid]) {
+                        @try { [(MWWindowView *)v mw_closeForApplicationTermination]; } @catch (id e) {}
+                    }
+                }
+            }
             [MWPassthroughWindow removeWindowedId:bid];
-            mw_keyboard_detach(bid);
             // Clean up RBS assertion
             id assertion = _activeAssertions[bid];
             if (assertion && [assertion respondsToSelector:@selector(invalidate)])
                 [assertion invalidate];
             [_activeAssertions removeObjectForKey:bid];
+            mw_update_home_overlay();
         }
     }
     %orig;
@@ -643,7 +706,14 @@ void mw_createWindowForApp(NSString *bundleID, NSString *sceneID) {
 %hook FBSceneLayerManager
 - (void)_setLayers:(id)layers {
     %orig;
-    [MWPassthroughWindow notifyUpdateLayers];
+    @try {
+        if (!layers) return;
+        if ([layers respondsToSelector:@selector(count)] && [(id)layers count] == 0) return;
+        id scn = nil;
+        if ([self respondsToSelector:@selector(scene)]) scn = [(id)self scene];
+        if (scn && [scn respondsToSelector:@selector(isValid)] && ![scn isValid]) return;
+        [MWPassthroughWindow notifyUpdateLayers];
+    } @catch (id e) {}
 }
 %end
 
@@ -763,7 +833,7 @@ static void mw_setupPassthroughWindowIfNeeded(void) {
         vc.view = ptView;
         vc.view.backgroundColor = [UIColor clearColor];
     }
-    window.windowLevel = UIWindowLevelStatusBar - 50;      // above the Home Screen, below the keyboard
+    window.windowLevel = kMWHostWindowLevel;
     [MWPassthroughWindow setSharedInstance:window];
     window.hidden = NO;
     mw_startFollowingDisplay();

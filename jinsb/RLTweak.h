@@ -52,6 +52,7 @@ BOOL rl_pref_bool(const char *tweak, const char *key);
 double rl_pref_double(const char *tweak, const char *key);
 NSString *rl_pref_string(const char *tweak, const char *key);
 int rl_pref_choice(const char *tweak, const char *key);          // position among the options of a choice
+void rl_pref_set(const char *tweak, const char *key, id value);  // store a value (nil removes it)
 void rl_pref_changed(const char *tweak, void (^handler)(void));
 // A pointer that SpringBoard gave as plain data (a CGColor, a CGImage, ...) as an object that stands for it here. Needed
 // before such a pointer goes into an array or is kept: as it is, it is an address in SpringBoard, not an object.

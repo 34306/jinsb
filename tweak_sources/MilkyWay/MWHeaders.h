@@ -2,6 +2,13 @@
 #import <objc/runtime.h>
 #import <dlfcn.h>
 
+// MilkyWay is hosted inside SpringBoard's own window scene. Keep the Home Screen and our host in the same
+// app-layer band: above SpringBoard's Home Screen window (originally level -2) but below the system UI windows
+// (status bar 999, Control Center/Notification Center 1048-1080, banners 1090, screenshot UI 1115, system UI
+// scenes 1305). That makes MilkyWay windows sit exactly where normal app content sits.
+#define kMWHomeOverlayWindowLevel (UIWindowLevelStatusBar - 100.0)
+#define kMWHostWindowLevel        (UIWindowLevelStatusBar - 50.0)
+
 // Helper for ivar access under ARC
 NS_INLINE id MW_GetIvar(id obj, const char *name) {
     Ivar ivar = class_getInstanceVariable(object_getClass(obj), name);
