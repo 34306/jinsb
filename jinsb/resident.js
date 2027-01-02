@@ -495,7 +495,12 @@ function ownClass(tweak, name, above, methods) {
   const nothing = constant(0); if (!nothing) throw new Error('newClass: not possible on this version of iOS'); let c = CLASS(name); const fresh = !c;
   if (fresh) { c = C('objc_allocateClassPair', CLASS(above), intern(name), 0n); if (!c) throw new Error('newClass: no class ' + name); }
   for (const sel of Object.keys(methods)) C('class_addMethod', c, SEL(sel), nothing, intern(methods[sel][0])); if (fresh) C('objc_registerClassPair', c);
-  for (const sel of Object.keys(methods)) install(tweak, lookUp(name, sel), { fn: methods[sel][1] }); return classHandle(c);
+  for (const sel of Object.keys(methods)) install(tweak, lookUp(name, sel), { fn: methods[sel][1] }); const made = classHandle(c); tweak.own.push(made); return made;
+}
+// A list keeps the number of its rows, and iOS ends the process when it then gets no cell for one of them (0, from the class of a tweak
+// that is off): such a list asks for the number again, and has no rows (#145).
+function emptyLists(tweak) {
+  if (tweak.own.length) for (const v of [...views('UITableView'), ...views('UICollectionView')]) { const d = v.dataSource(); if (d && tweak.own.some(c => d.isKindOfClass_(c))) v.reloadData(); }
 }
 function posted(tweak, name, fn) {               // told of a Darwin notification, on the main queue. (The block gets a number, the token: with the pattern "@" it would be taken for an object)
   const s = take(); let token = 0n; try { clear(s, 8);
@@ -529,7 +534,7 @@ function functionsFor(tweak) {
 function scopeFor(api) {
   return new Proxy(Object.create(null), { has: (t, k) => typeof k === 'string' && k !== '__code' && (k in t || k in api || !(k in G)), get: (t, k) => typeof k !== 'string' ? undefined : k in t ? t[k] : api[k], set: (t, k, v) => { t[k] = v; return true; } });
 }
-const make = (id, prefs, source) => ({ id, active: true, prefs: JSON.parse(prefs), source, onPrefs: [], onSwitch: [], timers: new Set(), changed: new Map(), told: false });
+const make = (id, prefs, source) => ({ id, active: true, prefs: JSON.parse(prefs), source, onPrefs: [], onSwitch: [], own: [], timers: new Set(), changed: new Map(), told: false });
 let coming = null;                               // a large script comes in parts, one script at a time: what is left of another one goes
 function part(id, n, text) {
   if (n === '0') coming = { id, parts: [] }; if (!coming || coming.id !== id || coming.parts.length !== Number(n)) { coming = null; return 'not expected'; }
@@ -554,7 +559,7 @@ function change(t, key, v) {
 function changes() { const out = []; for (const t of tweaks.values()) { for (const [key, c] of t.changed) out.push([t.id, key, c.v]); t.changed.clear(); } return out.length ? JSON.stringify(out) : ''; }
 function setPrefs(id, prefs) { const t = tweaks.get(id); if (!t) return; const now = JSON.parse(prefs); for (const [key, c] of [...t.changed]) if (now[key] === c.was) now[key] = c.v; else t.changed.delete(key);
   if (JSON.stringify(t.prefs) === JSON.stringify(now)) return; t.prefs = now; if (t.active) for (const fn of t.onPrefs) attempt(t, 'onPrefs', fn); }
-function setActive(id, on) { const t = tweaks.get(id); if (!t || t.active === !!on) return; t.active = !!on; t.told = false; touched(t).forEach(refresh); for (const fn of t.onSwitch) attempt(t, 'onSwitch', fn, t.active); }
+function setActive(id, on) { const t = tweaks.get(id); if (!t || t.active === !!on) return; t.active = !!on; t.told = false; touched(t).forEach(refresh); for (const fn of t.onSwitch) attempt(t, 'onSwitch', fn, t.active); if (!on) attempt(t, 'lists', () => emptyLists(t)); }
 function stop(id) {                              // nothing of the tweak is left, but what its script does not undo in onSwitch
   if (coming && coming.id === id) coming = null; const t = tweaks.get(id); if (!t) return; setActive(id, false); for (const x of [...t.timers]) x.stop();
   for (const r of touched(t)) { r.layers = r.layers.filter(l => l.tweak !== t); r.fixed = r.fixed.filter(x => x.tweak !== t); } tweaks.delete(id);

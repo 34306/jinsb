@@ -174,4 +174,4 @@ onPost("com.34306.cliplog.toggle", () => safe("panel", show));                  
 after(2, () => { if (seen < 0) safe("pasteboard", () => { seen = board().changeCount(); }); arrange(true); }); onPrefs(() => arrange(true));
 // An update of jinsb moves its folder, with what is in it; the new address comes when jinsb is opened. What was copied in between is saved then.
 onPrefs(() => { const now = home(); if (now === folder) return; folder = now; files.createDirectoryAtPath_withIntermediateDirectories_attributes_error_(folder, true, null, null); save(); });
-onSwitch(on => { if (!on) { open = false; if (window) window.setHidden_(true); } else safe("pasteboard", () => { seen = board().changeCount(); }); arrange(on); });
+onSwitch(on => { if (!on) { open = false; if (window) { window.setHidden_(true); table.reloadData(); } } else safe("pasteboard", () => { seen = board().changeCount(); }); arrange(on); });
