@@ -91,6 +91,9 @@ int  rl_hook_generic(Class cls, SEL sel, rl_generic_hook fn, void *ctx);      //
 void rl_hook_orig(int token, uint8_t *frame, uint8_t *ret);                    // the original of such a hook, with the registers of `frame`
 int  rl_hook_filter(Class cls, SEL sel, int arg, const char *predicate_format);   // Hook.m: an array argument is filtered before the original runs, on any thread; token, -1 = not hooked
 void rl_filter_set(int token, int on);
+typedef void (*rl_observe_cb)(void *ctx, NSString *value);
+int  rl_hook_observe(Class cls, SEL sel, int arg, const char *key_path, int mode, rl_observe_cb cb, void *ctx);   // Hook.m: extract arg (or keyPath) on any thread, deliver asynchronously, optionally return 0/1
+void rl_observe_set(int token, int on);
 int  rl_hooks_available(void);               // 1: hooks, tweak classes and blocks can be used (set up on first use)
 void rl_hooks_install_pending(void);
 void rl_hooks_remove_all(void);              // SpringBoard back to stock: hooks out, tweak windows hidden

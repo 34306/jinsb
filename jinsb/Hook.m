@@ -68,7 +68,8 @@ typedef struct { mach_msg_header_t h; NDR_record_t ndr; kern_return_t ret; int32
 // tweak class's twin, %new), or a block handed to SpringBoard.
 enum { E_HOOK, E_METHOD, E_BLOCK };
 typedef struct { uint8_t kind, meta, installed, fam; int stub, hits, off_main, slot, gk; char cname[64], sel[768], types[224]; IMP repl; rl_generic_hook gfn; void *gctx; uint64_t rcls, rsel, alias, orig, rmethod, fimp; const rl_layout *lay;
-                 __unsafe_unretained id clsobj; void *blk; uint64_t pred; int parg; volatile int pon; } rl_ent;      // pred: a filter (rl_hook_filter)
+                 __unsafe_unretained id clsobj; void *blk; uint64_t pred; int parg; volatile int pon;
+                 uint64_t obs_key; int obs_arg, obs_mode; volatile int obs_on; rl_observe_cb obs_cb; void *obs_ctx; } rl_ent;      // pred: filter; obs_*: observe
 static rl_ent *g_ent; static int g_nent, g_nstub, g_stub_ent[RL_MAXSTUB], g_armed = 1; static pthread_mutex_t g_entlock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_t g_owner; static int g_depth; static rstate g_entry[MAXDEPTH + 1];
 static xmsg g_cur; static int g_have;                   // the exception SpringBoard's main thread is waiting in
@@ -138,10 +139,11 @@ static int same_fault(const xmsg *a, const xmsg *b) {      // the same thread st
 static uint64_t g_main_lo, g_main_hi, retzero(void);
 static int foreign(void) { uint64_t sp = g_cur.st.sp & USTRIP; return g_main_hi && !(sp > g_main_lo && sp <= g_main_hi); }
 static int filter_step(xrep *a);
+static int observe_step(xrep *a);
 static int turn(const xrep *rep, int timeout_ms, uint32_t *skr) {
     int r = xchg_turn(rep, timeout_ms, skr);
     for (int flt = 0; r == 0; ) {
-        xrep a; uint32_t ignored; flt = filter_step(&a); if (flt) { r = xchg_turn(&a, timeout_ms, &ignored); continue; } if (!foreign()) break; int i = hook_of(&g_cur);
+        xrep a; uint32_t ignored; flt = filter_step(&a) || observe_step(&a); if (flt) { r = xchg_turn(&a, timeout_ms, &ignored); continue; } if (!foreign()) break; int i = hook_of(&g_cur);
         if (i >= 0) { rl_ent *h = &g_ent[i]; rstate st = g_cur.st; uint32_t fl = st.flags; uint64_t to = h->orig ? h->orig : retzero();
             if (!h->off_main++) rl_log(@"[HOOK] %c[%s %s] is also called on other threads: the original runs there", h->meta ? '+' : '-', h->cname, h->sel);
             st.pc = sg(to & USTRIP, fl, 0); st.lr = sg(st.lr & USTRIP, fl, 1); st.flags = inj_state_flags(fl); mkrep(&a, KERN_SUCCESS, &st); }
@@ -169,6 +171,55 @@ static int filter_step(xrep *a) {
     else { g_flt[k].used = 1; g_flt[k].ent = i; g_flt[k].sp = st.sp; g_flt[k].E = st;
         uint8_t *f = L + 0x200 * k; memset(f, 0, 0x200); RL_X(f, 0) = st.x[h->parg]; RL_X(f, 1) = g_flt_sel; RL_X(f, 2) = h->pred;
         st.x[0] = g_flt_send; st.x[1] = T + 0x200 * k + 0x100; st.x[2] = T + 0x200 * k; st.x[3] = RL_FRAME; st.pc = sg(pump_invoking(), fl, 0); st.lr = sg(FA_FLT, fl, 1); }
+    st.flags = inj_state_flags(fl); mkrep(a, KERN_SUCCESS, &st); return 1;
+}
+// An observer: extracts an argument (or valueForKeyPath:) as a UTF-8 string on the calling thread, delivers it
+// asynchronously to rl_tweak_queue(), and either resumes h->orig (obs_mode < 0) or returns 0/1 directly to E.lr.
+#define FA_OBS_KVC  0x809ull
+#define FA_OBS_UTF8 0x80Dull
+#define NOBS 4
+static struct { int used, ent; uint64_t sp; rstate E; } g_obs[NOBS]; static uint64_t g_obs_kvc, g_obs_cstr;
+static void obs_finish(xrep *a, const rl_ent *h, rstate st, uint32_t fl) {
+    if (h->obs_mode >= 0) { st.x[0] = (uint64_t)h->obs_mode; st.pc = sg(st.lr & USTRIP, fl, 0); }
+    else { st.pc = sg(h->orig & USTRIP, fl, 0); st.lr = sg(st.lr & USTRIP, fl, 1); }
+    st.flags = inj_state_flags(fl); mkrep(a, KERN_SUCCESS, &st);
+}
+static int observe_step(xrep *a) {
+    if (g_cur.exc != EXC_BAD_ACCESS) return 0; uint8_t *L = g_pumpB.L + PARK(1); uint64_t T = g_pumpB.T + PARK(1); uint32_t fl = g_cur.st.flags; uint64_t fa = (uint64_t)g_cur.code[1];
+    if (fa == FA_OBS_KVC || fa == FA_OBS_UTF8) {
+        for (int k = 0; k < NOBS; k++) {
+            if (!g_obs[k].used || g_obs[k].sp != g_cur.st.sp) continue;
+            rl_ent *h = &g_ent[g_obs[k].ent]; uint8_t *f = L + 0x200 * k;
+            if (fa == FA_OBS_KVC) {
+                uint64_t val = RL_X(f + 0x100, 0);
+                if (!val) { rstate st = g_obs[k].E; g_obs[k].used = 0; obs_finish(a, h, st, fl); return 1; }
+                memset(f, 0, 0x200); RL_X(f, 0) = val; RL_X(f, 1) = T + 0x200 * k + 0x100; RL_X(f, 2) = 255; RL_X(f, 3) = 0x08000100ull /* kCFStringEncodingUTF8 */;
+                rstate st = g_obs[k].E; st.x[0] = g_obs_cstr; st.x[1] = T + 0x200 * k + 0xF0; st.x[2] = T + 0x200 * k; st.x[3] = RL_FRAME;
+                st.pc = sg(pump_invoking(), fl, 0); st.lr = sg(FA_OBS_UTF8, fl, 1); st.flags = inj_state_flags(fl); mkrep(a, KERN_SUCCESS, &st); return 1;
+            }
+            NSString *copied = nil;
+            if (RL_X(f + 0xF0, 0) & 0xff) { ((char *)(f + 0x100))[255] = 0; copied = [NSString stringWithUTF8String:(const char *)(f + 0x100)]; }
+            rl_observe_cb cb = h->obs_cb; void *ctx = h->obs_ctx; rstate st = g_obs[k].E; g_obs[k].used = 0;
+            if (copied && cb) dispatch_async(rl_tweak_queue(), ^{ cb(ctx, copied); });
+            obs_finish(a, h, st, fl); return 1;
+        }
+        return 0;
+    }
+    int i = hook_of(&g_cur); if (i < 0 || !g_ent[i].obs_cb) return 0; rl_ent *h = &g_ent[i]; h->hits++; int k = 0; while (k < NOBS && g_obs[k].used) k++;
+    rstate st = g_cur.st;
+    if (!h->obs_on) { st.pc = sg(h->orig & USTRIP, fl, 0); st.lr = sg(st.lr & USTRIP, fl, 1); st.flags = inj_state_flags(fl); mkrep(a, KERN_SUCCESS, &st); return 1; }
+    if (k == NOBS || !st.x[h->obs_arg]) { obs_finish(a, h, st, fl); return 1; }
+    g_obs[k].used = 1; g_obs[k].ent = i; g_obs[k].sp = st.sp; g_obs[k].E = st;
+    uint8_t *f = L + 0x200 * k; memset(f, 0, 0x200);
+    if (h->obs_key) {
+        RL_X(f, 0) = st.x[h->obs_arg]; RL_X(f, 1) = g_obs_kvc; RL_X(f, 2) = h->obs_key;
+        st.x[0] = g_flt_send; st.x[1] = T + 0x200 * k + 0x100; st.x[2] = T + 0x200 * k; st.x[3] = RL_FRAME;
+        st.pc = sg(pump_invoking(), fl, 0); st.lr = sg(FA_OBS_KVC, fl, 1);
+    } else {
+        RL_X(f, 0) = st.x[h->obs_arg]; RL_X(f, 1) = T + 0x200 * k + 0x100; RL_X(f, 2) = 255; RL_X(f, 3) = 0x08000100ull;
+        st.x[0] = g_obs_cstr; st.x[1] = T + 0x200 * k + 0xF0; st.x[2] = T + 0x200 * k; st.x[3] = RL_FRAME;
+        st.pc = sg(pump_invoking(), fl, 0); st.lr = sg(FA_OBS_UTF8, fl, 1);
+    }
     st.flags = inj_state_flags(fl); mkrep(a, KERN_SUCCESS, &st); return 1;
 }
 static void main_stack(void) {      // the main thread's stack tells its exceptions from those of the other threads
@@ -750,7 +801,7 @@ static int install(int i) {
     h->rsel = rl_sel(h->sel); uint64_t m = rl_c("class_getInstanceMethod", 2, h->rcls, h->rsel);
     if (!m) { rl_log(@"[HOOK] %c[%s %s]: no such method in SpringBoard - hook skipped", h->meta ? '+' : '-', h->cname, h->sel); return -1; }
     uint64_t rtypes = rl_c("method_getTypeEncoding", 1, m); NSString *t = rl_string(rtypes); if (!t.length) return -1; strlcpy(h->types, t.UTF8String, sizeof h->types);
-    h->lay = rl_layout_for(h->types); if (h->pred ? strpbrk(h->types, "fd{") != NULL : !h->lay->ok) { rl_log(@"[HOOK] %s: argument types \"%s\" are not supported - hook skipped", h->sel, h->types); return -1; }
+    h->lay = rl_layout_for(h->types); if ((h->pred || h->obs_cb) ? strpbrk(h->types, "fd{") != NULL : !h->lay->ok) { rl_log(@"[HOOK] %s: argument types \"%s\" are not supported - hook skipped", h->sel, h->types); return -1; }
     if (deadman_setup()) { rl_log(@"[HOOK] no dead-man switch - not hooking"); return -1; }
     // the current implementation is the original (after an earlier run of this app it is that run's gate entry, by now a plain jump to the real one)
     char an[200]; snprintf(an, sizeof an, "rl_orig_%d_%s", i, h->sel); h->alias = rl_c("sel_registerName", 1, rl_cstr(an)); h->orig = rl_c("method_getImplementation", 1, m);
@@ -830,6 +881,21 @@ int rl_hook_filter(Class cls, SEL sel, int arg, const char *format) {
 #endif
 }
 void rl_filter_set(int token, int on) { if (token >= 0 && token < g_nent) g_ent[token].pon = on; }
+int rl_hook_observe(Class cls, SEL sel, int arg, const char *key_path, int mode, rl_observe_cb cb, void *ctx) {
+#ifdef RL_APP_ENGINE
+    if (!cls || arg < 0 || arg > 5 || !cb || !g_rl_ready) return -1; ents();
+    if (!g_flt_send) { g_flt_sel = rl_sel("filteredArrayUsingPredicate:"); g_flt_send = rl_fn("objc_msgSend"); }
+    if (!g_obs_kvc) { g_obs_kvc = rl_sel("valueForKeyPath:"); g_obs_cstr = rl_fn("CFStringGetCString"); }
+    if (!g_flt_send || !g_obs_kvc || !g_obs_cstr) return -1;
+    uint64_t kstr = 0;
+    if (key_path && key_path[0]) { NSMutableArray *owned = [NSMutableArray array]; kstr = rl_export(@(key_path), owned); if (kstr) rl_c("objc_retain", 1, kstr); rl_release_owned(owned); if (!kstr) return -1; }
+    int i = ent_new(); if (i < 0) return -1; rl_ent *h = &g_ent[i]; h->kind = E_HOOK; h->clsobj = (id)cls; h->obs_key = kstr; h->obs_arg = 2 + arg; h->obs_mode = mode; h->obs_on = 1; h->obs_cb = cb; h->obs_ctx = ctx; strlcpy(h->sel, sel_getName(sel), sizeof h->sel);
+    return install(i) ? -1 : i;
+#else
+    rl_log(@"[HOOK] observe works in an app, not in SpringBoard"); return -1;
+#endif
+}
+void rl_observe_set(int token, int on) { if (token >= 0 && token < g_nent) g_ent[token].obs_on = on; }
 // A hook whose code is not a function of its own (a script, Script.m): `fn` gets the method's type encoding and the
 // argument registers as local values, and fills the result registers. The token calls the original (rl_hook_orig).
 static void generic_never(void) {}
@@ -871,5 +937,6 @@ void rl_hooks_reset(void) {
     memset(g_retk, 0, sizeof g_retk); memset(g_rettgt, 0, sizeof g_rettgt); memset(g_ent_ns, 0, sizeof g_ent_ns);
 #ifdef RL_APP_ENGINE
     g_main_lo = 0; g_main_hi = 0; g_flt_send = 0; g_flt_sel = 0; memset(g_flt, 0, sizeof g_flt);
+    g_obs_kvc = 0; g_obs_cstr = 0; memset(g_obs, 0, sizeof g_obs);
 #endif
 }
