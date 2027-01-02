@@ -76,6 +76,8 @@ How it works is at the top of `jinsb/resident.js`, `jinsb/Resident.m` and of `ji
     tools/make_stay.py                                                      # before a build in Xcode: jinsb/stay.json (build.sh does it)
     tools/make_fat.sh build/Build/Products/Debug-iphoneos/jinsb.app out     # one app for every device
 
+The project and `build.sh` are tuned for the iPhone 12 Pro Max on iOS 27.0.1: iPhone only (`TARGETED_DEVICE_FAMILY = 1`), deployment target 27.0.1, `ARCHS = arm64e`, and -Os / -Osize / whole-module Swift so the build is not compiled at -O0. To build for every device again, undo those in `jinsb.xcodeproj/project.pbxproj` and drop the overrides in `build.sh`.
+
 ## Licence
 
 terminus is GPL-3.0. Its third-party parts and the tweak sources keep their own licences. `jinsb/Cylinder` is from [ios-cylinder](https://github.com/vishalvinjapuri/ios-cylinder) (AGPL-3.0), with Lua (MIT) and the effect scripts of Cylinder and Cylinder Reborn (MIT); the licence texts are in that folder.

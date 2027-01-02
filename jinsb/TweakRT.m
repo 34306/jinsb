@@ -57,20 +57,27 @@ int rl_device_is_duo(void) {
 // `only`: nil or "", "duo", "bar" (a package's field of that name, Sources.h)
 BOOL rl_device_fits(NSString *only) { return !only.length || ([only isEqualToString:@"duo"] ? rl_device_is_duo() : [only isEqualToString:@"bar"] ? !rl_device_is_duo() : YES); }
 BOOL rl_tweak_fits(NSString *name) {
+    static NSMutableDictionary<NSString *, NSNumber *> *fits; static dispatch_once_t once; dispatch_once(&once, ^{ fits = [NSMutableDictionary dictionary]; });
+    NSNumber *have; @synchronized (fits) { have = fits[name]; } if (have) return have.boolValue;       // the device does not change while the app runs
     NSString *key = [NSString stringWithFormat:@" %@ ", name];
-    return [kTweaksForDuo containsString:key] ? rl_device_is_duo() : [kTweaksForBar containsString:key] ? !rl_device_is_duo() : YES;
+    BOOL f = [kTweaksForDuo containsString:key] ? rl_device_is_duo() : [kTweaksForBar containsString:key] ? !rl_device_is_duo() : YES;
+    @synchronized (fits) { fits[name] = @(f); } return f;
 }
 NSArray<NSString *> *rl_tweak_names(void) {
-    unsigned long size = 0; tw_ctor *c = (tw_ctor *)getsectiondata(&_mh_execute_header, "__DATA", "__rl_ctors", &size); NSMutableArray *a = [NSMutableArray array];
-    for (unsigned long i = 0; c && i < size / sizeof(tw_ctor); i++) if (c[i].name && ![a containsObject:@(c[i].name)]) [a addObject:@(c[i].name)];
-    return [a sortedArrayUsingSelector:@selector(caseInsensitiveCompare:)];
+    unsigned long size = 0; tw_ctor *c = (tw_ctor *)getsectiondata(&_mh_execute_header, "__DATA", "__rl_ctors", &size); NSMutableSet<NSString *> *names = [NSMutableSet set];
+    for (unsigned long i = 0; c && i < size / sizeof(tw_ctor); i++) if (c[i].name) [names addObject:@(c[i].name)];
+    return [names.allObjects sortedArrayUsingSelector:@selector(caseInsensitiveCompare:)];
 }
 BOOL rl_tweak_on(NSString *name) {
     if ([name isEqualToString:@"selftest"]) return YES;
     if (!rl_tweak_fits(name)) return NO;
     for (NSString *arg in NSProcessInfo.processInfo.arguments) if ([arg hasPrefix:@"tweaks="]) return [[[arg substringFromIndex:7] componentsSeparatedByString:@","] containsObject:name];
     id set = [NSUserDefaults.standardUserDefaults objectForKey:[@"tweak." stringByAppendingString:name]];
-    return set ? [set boolValue] : [kTweaksOnByDefault containsString:[NSString stringWithFormat:@" %@ ", name]];
+    if (set) return [set boolValue];
+    static NSMutableDictionary<NSString *, NSNumber *> *defaults; static dispatch_once_t donce; dispatch_once(&donce, ^{ defaults = [NSMutableDictionary dictionary]; });
+    NSNumber *d; @synchronized (defaults) { d = defaults[name]; }
+    if (!d) { d = @([kTweaksOnByDefault containsString:[NSString stringWithFormat:@" %@ ", name]]); @synchronized (defaults) { defaults[name] = d; } }
+    return d.boolValue;
 }
 void rl_tweak_set(NSString *name, BOOL on) { [NSUserDefaults.standardUserDefaults setBool:on forKey:[@"tweak." stringByAppendingString:name]]; }
 

@@ -44,7 +44,9 @@ void app_log(const char *line) {
     NSLog(@"[jinsb] %s", line);
     NSString *s = [NSString stringWithUTF8String:line] ?: @"(non-utf8 line)";
     @synchronized (gLog) { [gLog appendFormat:@"%@\n", s]; if (gLog.length > 1500000) [gLog deleteCharactersInRange:NSMakeRange(0, 500000)]; }
-    dispatch_async(dispatch_get_main_queue(), ^{ [NSNotificationCenter.defaultCenter postNotificationName:AppLogDidChange object:nil]; });
+    // Coalesced: an injection can log hundreds of lines a second; one UI refresh per main-queue drain is enough.
+    static _Atomic int note_queued; if (!atomic_exchange(&note_queued, 1)) dispatch_async(dispatch_get_main_queue(), ^{
+        atomic_store(&note_queued, 0); [NSNotificationCenter.defaultCenter postNotificationName:AppLogDidChange object:nil]; });
 }
 NSString *app_log_text(void) { if (!gLog) return @""; @synchronized (gLog) { return [gLog copy]; } }
 
