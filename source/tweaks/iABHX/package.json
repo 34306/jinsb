@@ -1,0 +1,17 @@
+{
+  "id": "com.iabdullahhb.xadblock",
+  "name": "iABH X",
+  "version": "0.1.0",
+  "author": "iabdullahhb",
+  "section": "Apps",
+  "app": "com.atebits.Tweetie2",
+  "description": "Promoted-post filtering for the official X app. Part of the iABH multi-app tweak source.",
+  "prefs": [
+    {
+      "key": "hide_promoted",
+      "title": "Hide promoted posts",
+      "kind": "switch",
+      "default": true
+    }
+  ]
+}

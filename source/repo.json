@@ -1,0 +1,29 @@
+{
+ "name": "iABH",
+ "description": "iabdullahhb's multi-app tweak source.",
+ "icon": "icon.png",
+ "packages": [
+  {
+   "id": "com.iabdullahhb.xadblock",
+   "name": "iABH X",
+   "version": "0.1.0",
+   "author": "iabdullahhb",
+   "description": "Promoted-post filtering for the official X app. Part of the iABH multi-app tweak source.",
+   "section": "Apps",
+   "app": "com.atebits.Tweetie2",
+   "file": "packages/com.iabdullahhb.xadblock-0.1.0.json",
+   "sha256": "9f4486ea326665b7ba1670583677be3ee1ced0c6f8538da31133f89cd98df1f8"
+  },
+  {
+   "id": "com.iabdullahhb.youtubeadblock",
+   "name": "iABH YouTube",
+   "version": "0.1.4",
+   "author": "iabdullahhb; adapted from jinsb YouTube Lite and dayanch96/YTLite (GPL-3.0)",
+   "description": "YouTube ad filtering and optional background playback.",
+   "section": "Apps",
+   "app": "com.google.ios.youtube",
+   "file": "packages/com.iabdullahhb.youtubeadblock-0.1.4.json",
+   "sha256": "f76ba9537110230b6497953412a58beebc0616703062fea7b09f4615acf50884"
+  }
+ ]
+}

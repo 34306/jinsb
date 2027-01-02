@@ -1,0 +1,17 @@
+{
+  "id": "com.xahbx.neofreebird",
+  "name": "NeoFreeBird Features",
+  "version": "0.5.0",
+  "author": "xAHBx; adapted from NeoFreeBird (GPL-3.0)",
+  "section": "Apps",
+  "app": "com.atebits.Tweetie2",
+  "description": "Lightweight NeoFreeBird promoted-post filter for the official X app.",
+  "prefs": [
+    {
+      "key": "hide_promoted",
+      "title": "Hide promoted posts",
+      "kind": "switch",
+      "default": true
+    }
+  ]
+}

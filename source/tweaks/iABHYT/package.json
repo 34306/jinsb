@@ -1,0 +1,23 @@
+{
+  "id": "com.iabdullahhb.youtubeadblock",
+  "name": "iABH YouTube",
+  "version": "0.1.8",
+  "author": "iabdullahhb; adapted from jinsb YouTube Lite and dayanch96/YTLite (GPL-3.0)",
+  "section": "Apps",
+  "app": "com.google.ios.youtube",
+  "description": "Expanded YouTube ad filtering based on YTKACE hook research: player ads, ad placements, companion ads, feed layouts and Shorts.",
+  "prefs": [
+    {
+      "key": "hide_ads",
+      "title": "Hide ads",
+      "kind": "switch",
+      "default": true
+    },
+    {
+      "key": "background",
+      "title": "Play in the background",
+      "kind": "switch",
+      "default": false
+    }
+  ]
+}
