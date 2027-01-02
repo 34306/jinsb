@@ -25,12 +25,13 @@ function add(e) {
 // result is looked for from time to time, for two minutes.
 const KINDS = [["com.compuserve.gif", "gif"], ["public.png", "png"], ["public.jpeg", "jpg"], ["public.heic", "heic"], ["org.webmproject.webp", "webp"], ["public.tiff", "tiff"]], board = () => cls("UIPasteboard").generalPasteboard();
 // iOS's question comes from the process "pasted" as an alert of SpringBoard. With the setting "allow" it is answered here and not
-// shown - only the one for a read of ours: one answer per read, within 5 seconds. What other apps ask is always shown.
-let asked = 0;
+// shown - only the one for a read of ours, or of the app that an entry of the list is pasted into: one answer each, within 5
+// seconds. What other apps ask is always shown.
+let asked = 0, pasted = 0;
 if (!hook("SBAlertItemsController", "activateAlertItem:", (self, orig, item) => {
-  const how = String(pref("allow")), answer = how === "Always allow" ? 1 : how === "Never allow" ? 0 : -1;
-  if (answer < 0 || Date.now() - asked > 5000 || !item || !item.isKindOfClass_(cls("SBUserNotificationAlert")) || String(item.valueForKey_("alertSource")) !== "pasted") return orig();
-  asked = 0; after(0, () => { item._sendResponseAndCleanUp_(answer); log(answer ? "the paste was allowed" : "the paste was not allowed"); });
+  const how = String(pref("allow")), answer = how === "Always allow" ? 1 : how === "Never allow" ? 0 : -1, now = Date.now(), chosen = answer === 1 && now - pasted < 5000;
+  if (answer < 0 || now - asked > 5000 && !chosen || !item || !item.isKindOfClass_(cls("SBUserNotificationAlert")) || String(item.valueForKey_("alertSource")) !== "pasted") return orig();
+  if (chosen) pasted = 0; else asked = 0; after(0, () => { item._sendResponseAndCleanUp_(answer); log(answer ? "the paste was allowed" : "the paste was not allowed"); });
 })) log("iOS's question cannot be answered here");
 const queue = cls("NSOperationQueue").alloc().init(); queue.setMaxConcurrentOperationCount_(3); let seen = -1;
 function fetch(selector, argument, use) {
@@ -104,7 +105,7 @@ function key(usage, down) {                      // Command-V from SpringBoard i
   const e = C("IOHIDEventCreateKeyboardEvent", allocator, C("mach_absolute_time"), 7n, BigInt(usage), BigInt(down), 0n); if (!e) { log("no key event"); return; }
   C("IOHIDEventSetSenderID", e, 0x8000000817319375n); C("IOHIDEventSystemClientDispatchEvent", client, e); C("CFRelease", e);
 }
-const paste = () => [[0xE3, 1], [0x19, 1], [0x19, 0], [0xE3, 0]].forEach(([usage, down], i) => after(0.02 + i * 0.04, () => safe("paste", () => key(usage, down))));
+const paste = () => { pasted = Date.now(); [[0xE3, 1], [0x19, 1], [0x19, 0], [0xE3, 0]].forEach(([usage, down], i) => after(0.02 + i * 0.04, () => safe("paste", () => key(usage, down)))); };
 function pick(e) {
   const pb = board(); if (!e.file) pb.setString_(e.text);
   else {
