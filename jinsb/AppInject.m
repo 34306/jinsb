@@ -113,7 +113,10 @@ static NSString *enter(NSString *bundle) {
     if (!e) return T(@"This run of jinsb has entered as many apps as it can. Close jinsb, open it again and tap Inject.");
     TargetApp *a = nil; @try { a = describe([(id)rl_getClass("LSApplicationProxy") applicationProxyForIdentifier:bundle]); if (a) locations(a); } @catch (id x) { rl_log(@"[APPS] %@: %@", bundle, x); }
     if (!a.path.length) return T(@"This app is not installed.");
-    if (!a.container.length) return T(@"Apps that come with iOS are not supported.");
+    // Only what the list shows (app_list). Messages has a container, too, but iOS ends one of its own apps when another process sets
+    // the state of its threads (#162: EXC_GUARD, MACH_EXC_THREAD_SET_STATE).
+    NSString *kind = nil; @try { kind = [[(id)rl_getClass("LSApplicationProxy") applicationProxyForIdentifier:bundle] applicationType]; } @catch (id x) { rl_log(@"[APPS] %@: %@", bundle, x); }
+    if (!a.container.length || (!keyboard && kind.length && ![kind isEqualToString:@"User"])) return T(@"Apps that come with iOS are not supported.");
     if (keyboard && !pid_of(bundle)) { show_keyboard(YES); for (int i = 0; i < 20 && !pid_of(bundle); i++) usleep(250000); show_keyboard(NO); sleep(1); }
     if (!pid_of(bundle)) {          // it has to run, asleep behind this app
         rl_log(@"[APPS] starting %@ in the background", a.name); open_app(bundle, YES);
