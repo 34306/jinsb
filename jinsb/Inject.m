@@ -640,6 +640,8 @@ static int bootstrap_main(void) {
         if (nth >= (g_live ? 1 : g_target ? 2 : 3)) break;
         if (!g_target && attempt == 0) L(@"[INJ] a thread of another kind stands among SpringBoard's first ones: waiting a few seconds for it to go, please keep the app open");
         if (g_target || attempt % 5 == 4) L(@"[INJ] SpringBoard thread list: %d regular thread(s), then one with flags word 0x%08x - waiting (%d)", nth, stop, attempt + 1);
+        // In the background the wait ends before iOS stops this app with the kernel session open (#163); the next try is a minute later.
+        CHECK(g_target || !g_inj_latest || CFAbsoluteTimeGetCurrent() + 2 < g_inj_latest, "SpringBoard is not ready yet (%d regular threads) and the time in the background is short; nothing was changed", nth);
         if (attempt < (g_target ? 2 : 30)) sleep(2);
     }
     CHECK(nth >= (g_live ? 1 : g_target ? 2 : 3), "SpringBoard thread list (%d regular threads)", nth);
@@ -676,7 +678,8 @@ static int bootstrap_main(void) {
     g_pump_sign = sign_fn;
 
     // dummy thread (sleeps forever), exception ports
-    if (!g_D) { pthread_t dt; pthread_create(&dt, NULL, pause_main, NULL); g_dport = pthread_mach_thread_np(dt); usleep(200000); g_D = own_thread(dt, NULL); CHECK(g_D, "dummy kernel thread"); }
+    // (a new one each time: one that has slept since an earlier injection carries 0x40 in its AST word, which dm_set() refuses)
+    pthread_t dt; pthread_create(&dt, NULL, pause_main, NULL); g_dport = pthread_mach_thread_np(dt); usleep(200000); g_D = own_thread(dt, NULL); CHECK(g_D, "dummy kernel thread");
     CHECK(mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, &g_E1) == 0 && mach_port_insert_right(mach_task_self(), g_E1, g_E1, MACH_MSG_TYPE_MAKE_SEND) == 0, "port");
     CHECK(mach_port_allocate(mach_task_self(), MACH_PORT_RIGHT_RECEIVE, &g_inj_excport) == 0 && mach_port_insert_right(mach_task_self(), g_inj_excport, g_inj_excport, MACH_MSG_TYPE_MAKE_SEND) == 0, "port");
 
