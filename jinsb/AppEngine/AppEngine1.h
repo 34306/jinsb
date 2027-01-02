@@ -118,6 +118,7 @@
 #define rl_guard ae1_rl_guard
 #define rl_hook_filter ae1_rl_hook_filter
 #define rl_hook_generic ae1_rl_hook_generic
+#define rl_hook_observe ae1_rl_hook_observe
 #define rl_hook_orig ae1_rl_hook_orig
 #define rl_hook_stats ae1_rl_hook_stats
 #define rl_hook_thread_main ae1_rl_hook_thread_main
@@ -159,6 +160,8 @@
 #define rl_object_getClass ae1_rl_object_getClass
 #define rl_object_getClassName ae1_rl_object_getClassName
 #define rl_object_getIvar ae1_rl_object_getIvar
+#define rl_observe_cb ae1_rl_observe_cb
+#define rl_observe_set ae1_rl_observe_set
 #define rl_on_tweak_thread ae1_rl_on_tweak_thread
 #define rl_orig_c ae1_rl_orig_c
 #define rl_parked ae1_rl_parked
