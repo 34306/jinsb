@@ -30,7 +30,7 @@ const u64 = new BigUint64Array(mem), bytes = new Uint8Array(mem), view = new Dat
 const lines = [], say = (who, s) => { lines.push('[JS ' + who + '] ' + s); if (lines.length > 400) lines.shift(); };
 
 // ---------------- memory: a slot of 1 KB for each call, what belongs to it, and names that stay ----------------
-const SLOT = 1024, SLOTS = ROUTER ? 64 : 256, GUARDS = 64 + SLOT * SLOTS, GUARD = 1024, CELLS = GUARDS + (ROUTER ? 0 : GUARD * SLOTS), CELL = 3072, ENTRIES = ROUTER ? 256 : 0, STRINGS = CELLS + CELL * ENTRIES;
+const SLOT = 1024, SLOTS = ROUTER ? 64 : 256, GUARDS = 64 + SLOT * SLOTS, GUARD = 1024, CELLS = GUARDS + (ROUTER ? 0 : GUARD * SLOTS), CELL = 4096, ENTRIES = ROUTER ? 256 : 0, STRINGS = CELLS + CELL * ENTRIES;
 const free = [], guards = []; let slots = 0, growing = false, guarded = false, top = STRINGS;
 function grow() {                                // 32 more slots; they are made while a few are left
   if (growing || slots >= SLOTS) return; growing = true; try { for (let i = 0; i < 32 && slots < SLOTS; i++) { if (guarded) guards[slots] = makeGuard(slots); free.push(64 + slots++ * SLOT); } } finally { growing = false; }
@@ -280,7 +280,7 @@ grow(); const MAIN = C('pthread_self'), FWD = F('_objc_msgForward');        // (
 // whose -autorelease is the code of -result. That asks -isCancelled first, a block that returns the tail, and then hands back
 // what the call has returned.
 function router() {
-  const cINV = 0, cSELF = 8, cSEL = 16, cTHREAD = 24, cDYING = 32, cCLASS = 40, cIMP = 48, cDONE = 56, cSCRIPT = 64, cOP = 72, cFIELD = 80, STAGE = 96, OP1 = 512, OP2 = 1024, OP3 = 1536, FILTERS = 3;       // offsets in a cell
+  const cINV = 0, cSELF = 8, cSEL = 16, cTHREAD = 24, cDYING = 32, cCLASS = 40, cIMP = 48, cDONE = 56, cSCRIPT = 64, cOP = 72, cFIELD = 80, cOARG = 88, cOKEY = 96, cOQ = 104, cOLOCK = 112, cODRAIN = 120, cOVAL = 128, cORET = 136, STAGE = 160, OP1 = 512, OP2 = 1024, OP3 = 1536, OP4 = 3072, OP5 = 3584, FILTERS = 3;       // offsets in a cell
   const records = new Map(), forwarding = new Map(), olds = new Map(), entries = [], busy = [], dead = [], results = new WeakMap(), code = (c, s) => C('class_getMethodImplementation', c, SEL(s)); let made = 0, forwardIMP = 0n, spared = 0;
   operations(); const invokeCode = code(CLASS('NSInvocation'), 'invoke'), newClass = (name, above, at) => { const c = C('objc_allocateClassPair', CLASS(above), intern(name + A(at).toString(16)), 0n); if (!c) throw new Error('no class ' + name); C('objc_registerClassPair', c); return c; }, add = (c, s, imp, t) => { if (!C('class_addMethod', c, SEL(s), imp, intern(t))) throw new Error('no method ' + s); };
   const RESULT = newClass('JinsbResult', 'NSInvocationOperation', 0), one = constant(true); if (!one) throw new Error('no constant'); F('__NSMakeSpecialForwardingCaptureBlock');
@@ -302,6 +302,23 @@ function router() {
       return [to(fetch), setter(fetch, c + index, 3), fetch, setter(sift, c + cell, 0), setter(sift, c + test, 2), prepared('v@:^v', sift, SEL('setReturnValue:'), A(c + cell)), main, setter(drop.raw, op + RAISED, 0), drop.run, cfunction(F('memset'), A(op + RAISED), 0n, 8n).run, result(sift, c + cell), to(store), setter(store, c + index, 3), store]; };
     const looks = []; e.look = []; for (let j = 0; j < 4; j++) { const cell = STAGE + j * 32, g = arg(GET, cell, null), d = cfunction(F('_objc_rootIsDeallocating'), null); looks.push(to(g), setter(g, c + cell + 16, 3), g, setter(d.raw, c + cell, 0), d.run, result(d.raw, c + cell + 24)); e.look.push(list(looks.slice())); }
     e.tails = [tail(run)]; for (let j = 0; j < FILTERS; j++) { stages.push(...stage(j)); e.tails.push(tail([...stages, ...run])); }
+    // observe(): extract an argument (or KVC keyPath) on the calling thread, enqueue under os_unfair_lock, wake main queue, then run orig or return 0/1
+    const obsSteps = withKvc => {
+      const fetch = arg(GET, cOVAL, null), zeroVal = cfunction(F('memset'), A(c + cOVAL), 0n, 8n).run;
+      const steps = [zeroVal, to(fetch), setter(fetch, c + cOARG, 3), fetch];
+      if (withKvc) {
+        const kvc = prepared('@@:@', null, SEL('valueForKeyPath:'), null), op = c + OP4, main = operationAt(op, kvc), drop = cfunction(F('objc_release'), null);
+        steps.push(setter(kvc, c + cOVAL, 0), setter(kvc, c + cOKEY, 2), zeroVal, prepared('v@:^v', kvc, SEL('setReturnValue:'), A(c + cOVAL)), main, setter(drop.raw, op + RAISED, 0), drop.run, cfunction(F('memset'), A(op + RAISED), 0n, 8n).run, result(kvc, c + cOVAL));
+      }
+      const lock = cfunction(F('os_unfair_lock_lock'), null), unlock = cfunction(F('os_unfair_lock_unlock'), null);
+      const addObj = prepared('v@:@', null, SEL('addObject:'), null), op2 = c + OP5, main2 = operationAt(op2, addObj), drop2 = cfunction(F('objc_release'), null);
+      const disp = cfunction(F('dispatch_async'), F('_dispatch_main_q'), null);
+      steps.push(setter(lock.raw, c + cOLOCK, 0), lock.run, setter(addObj, c + cOQ, 0), setter(addObj, c + cOVAL, 2), main2, setter(drop2.raw, op2 + RAISED, 0), drop2.run, cfunction(F('memset'), A(op2 + RAISED), 0n, 8n).run, setter(unlock.raw, c + cOLOCK, 0), unlock.run, setter(disp.raw, c + cODRAIN, 1), disp.run);
+      return steps;
+    };
+    const setRet = prepared('v@:^v', null, SEL('setReturnValue:'), A(c + cORET));
+    const oDirect = obsSteps(false), oKvc = obsSteps(true);
+    e.obs = [tail([...oDirect, done]), tail([...oDirect, to(setRet), setRet, done]), tail([...oDirect, ...run]), tail([...oKvc, done]), tail([...oKvc, to(setRet), setRet, done]), tail([...oKvc, ...run])];
     const call = prepared('v@?@', null, null); e.script = tail([setter(call, c + cSCRIPT, 0), setter(call, c + cINV, 1), call, done]);
     const other = prepared('QQQQQQQQQ', null, SEL(FORWARD), null), pass = prepared('v@:^v', other, INVOKE, null); e.other = tail([setter(other, c + cSELF, 0), setter(other, c + cINV, 2), setter(pass, c + cIMP, 2), ...guarded(c + OP2, pass), done]);
     const make = cfunction(F('class_createInstance'), OPERATION, 0n), empty = prepared('v@:', null, SEL('self')), emptyAt = keep(empty).p, init = prepared('v@:@', null, SEL('initWithInvocation:'), empty), field = cfunction(F('memcpy'), null, A(c + cINV), 8n), hold = cfunction(F('objc_retain'), null), become = cfunction(F('object_setClass'), null, RESULT), release = cfunction(F('objc_release'), null);
@@ -321,8 +338,14 @@ function router() {
     e.rec = rec; e.passed = passed; bytes[e.c + cDONE] = 0; busy.push(e); if (!object) return x;
     u64[(e.c + cOP) >> 3] = 0n; e.wrap.invoke(); const p = u64[(e.c + cOP) >> 3], w = nativeAt(p); u64[(e.c + cFIELD) >> 3] = p + BigInt(INV); e.finish.invoke(); results.set(w, [x, p]); e.held = w; return w;
   }
-  function native(e, rec) {                      // the original, after the filters
-    const c = e.c, f = rec.filters; f.forEach(([index, test], j) => { u64[(c + STAGE + j * 32 + 8) >> 3] = test; u64[(c + STAGE + j * 32 + 16) >> 3] = index; }); u64[(c + cIMP) >> 3] = rec.imp; return e.tails[f.length];
+  function native(e, rec) {                      // the original, after the filters (or observe tail)
+    const c = e.c;
+    if (rec.obs) {
+      const [index, key, mode, q, lock, drain] = rec.obs;
+      u64[(c + cOARG) >> 3] = index; u64[(c + cOKEY) >> 3] = key; u64[(c + cOQ) >> 3] = q; u64[(c + cOLOCK) >> 3] = lock; u64[(c + cODRAIN) >> 3] = drain; u64[(c + cORET) >> 3] = mode === 1 ? 1n : 0n; u64[(c + cIMP) >> 3] = rec.imp;
+      const baseIdx = key ? 3 : 0; return e.obs[baseIdx + (mode < 0 ? 2 : rec.voidRet ? 0 : 1)];
+    }
+    const f = rec.filters; f.forEach(([index, test], j) => { u64[(c + STAGE + j * 32 + 8) >> 3] = test; u64[(c + STAGE + j * 32 + 16) >> 3] = index; }); u64[(c + cIMP) >> 3] = rec.imp; return e.tails[f.length];
   }
   const script = (e, rec) => { u64[(e.c + cSCRIPT) >> 3] = rec.script; return e.script; };
   function forScripts(e, rec) {                  // a script's function runs on the main thread alone, and never with an object that is being deallocated: JavaScript would hold on to it
@@ -352,18 +375,18 @@ function router() {
     const e = takeEntry(); if (!e) { if (!spared++) say('engine', 'too many calls at once'); return null; }
     const c = e.c; e.get.setTarget(inv); e.forwarded.invoke(); const p = u64[(c + cSELF) >> 3], thread = u64[(c + cTHREAD) >> 3], main = thread === MAIN && !bytes[c + cDYING], chain = superclasses(u64[(c + cCLASS) >> 3]), sel = u64[(c + cSEL) >> 3];
     if (dead.length) back(thread); let rec = find(p, sel, chain, thread); if (!rec) { const real = aliased(sel); if (real && (rec = find(p, real, chain, thread))) { u64[(c + cSEL) >> 3] = real; inv.setArgumentAtIndex(BASE + c + cSEL, 1); } }
-    const passed = []; while (rec && !(main && rec.script) && !rec.filters.length && rec.imp === FWD) { passed.push(rec); rec = records.get(rec.parent); }       // (what is passed over counts as running)
+    const passed = []; while (rec && !(main && rec.script) && !rec.filters.length && !rec.obs && rec.imp === FWD) { passed.push(rec); rec = records.get(rec.parent); }       // (what is passed over counts as running)
     if (rec) return send(e, rec, forScripts(e, rec) ? script(e, rec) : native(e, rec), false, passed);
     const f = before(chain); if (!f) { entries.push(e); return null; } u64[(c + cIMP) >> 3] = f; return send(e, null, e.other, false);       // it is not for us
   }
   const api = {
     make(id, c, sel, t, name) {                  // the new code of a method -> "its address, the way, the old forwardInvocation:"
-      const rec = { id, c, sel, name, object: t[0][0] === '@', imp: 0n, script: 0n, filters: [], parent: -1, live: false, objects: t.map((x, i) => i > 2 && x[0] === '@' && x[1] !== '?' ? BigInt(i - 1) : 0n).filter(i => i).slice(0, 4) }; records.set(id, rec); let imp = 0n;
+      const rec = { id, c, sel, name, object: t[0][0] === '@', voidRet: t[0][0] === 'v', imp: 0n, script: 0n, filters: [], obs: null, parent: -1, live: false, objects: t.map((x, i) => i > 2 && x[0] === '@' && x[1] !== '?' ? BigInt(i - 1) : 0n).filter(i => i).slice(0, 4) }; records.set(id, rec); let imp = 0n;
       if ('v@'.includes(t[0][0])) { const b = block(inv => captured(rec, inv), '@'), k = C('__NSMakeSpecialForwardingCaptureBlock', intern([t[0], '^v', '^v', ...t.slice(3)].join('')), b.p); imp = k && C('imp_implementationWithBlock', k); if (imp) return imp + ' capture 0'; }       // self and _cmd are said to be plain pointers: nothing may retain them as the block's first two arguments
       forwarding.set(c + ':' + sel, rec); if (!forwardIMP) forwardIMP = C('imp_implementationWithBlock', block(forward, 'q@').p);
       if (!olds.has(c)) { const old = code(c, FORWARD); olds.set(c, old === forwardIMP ? 0n : old); C('class_replaceMethod', c, SEL(FORWARD), forwardIMP, intern('v24@0:8@16')); } return FWD + ' forward ' + before(superclasses(c));
     },
-    set(id, imp, script, filters, parent, live) { const r = records.get(id); r.live = live === 1; r.imp = imp; r.filters = filters; r.script = script; r.parent = parent; return 'ok'; },
+    set(id, imp, script, filters, parent, live, obs) { const r = records.get(id); r.live = live === 1; r.imp = imp; r.filters = filters; r.script = script; r.parent = parent; r.obs = obs || null; return 'ok'; },
     log: () => ['log', ...lines.splice(0)].join('\n'), state: () => JSON.stringify({ entries: made, free: entries.length, busy: busy.length, dead: dead.length, slots, freeSlots: free.length, spared, records: records.size }),
   };
   for (let i = 0; i < 6; i++) entries.push(makeEntry()); if (entries.length < 6) throw new Error('no entries'); G.__jinsb = api; return 'ready';
@@ -392,6 +415,14 @@ function original(rec, p, inv, s, kept) {
 function layer(rec, layers, i, p, inv, s, kept) {
   if (i < 0) { original(rec, p, inv, s, kept); return; } const l = layers[i], below = () => layer(rec, layers, i - 1, p, inv, s, kept);
   if (l.fn) { runHook(rec, l, p, inv, s, kept, below); return; }
+  if (l.obs) {
+    inv.getArgumentAtIndex(BASE + s, l.arg + 2); let val = u64[s >> 3];
+    if (val && l.key) try { const k = mo(val, 'valueForKeyPath:', l.key.p); kept.push(k.inv); val = k.p; } catch (e) { val = 0n; }
+    if (val) { const wrappedVal = wrap(nativeAt(val)); attempt(l.tweak, 'observe', l.cb, wrappedVal); }
+    if (l.mode < 0) { below(); return; }
+    if (rec.types[0][0] !== 'v') { u64[s >> 3] = l.mode === 1 ? 1n : 0n; inv.setReturnValue(BASE + s); }
+    return;
+  }
   inv.getArgumentAtIndex(BASE + s, l.arg + 2); const list = u64[s >> 3]; if (list) try { const k = mo(list, 'filteredArrayUsingPredicate:', l.test.p); kept.push(k.inv); u64[s >> 3] = k.p; inv.setArgumentAtIndex(BASE + s, l.arg + 2); } catch (e) { say(l.tweak.id, 'filter: ' + rec.name + ': ' + e); }
   below();
 }
@@ -429,14 +460,18 @@ function record(f) {
   hooks.set(key, rec); return rec;
 }
 function filtersOf(rec) {                        // the filters alone, for the threads that no script sees: [index of the argument, condition], in the order they are asked
-  const l = rec.layers.filter(l => l.tweak.active && !l.fn && l.on).reverse().map(l => [BigInt(l.arg + 2), l.test.p, l]);
+  const l = rec.layers.filter(l => l.tweak.active && !l.fn && !l.obs && l.on).reverse().map(l => [BigInt(l.arg + 2), l.test.p, l]);
   while (l.length > 3) {                         // the router takes three: conditions on the same argument become one
     const i = l.findIndex((x, n) => l.findIndex(y => y[0] === x[0]) < n); if (i < 0) { say(l.pop()[2].tweak.id, 'filter: ' + rec.name + ': too many arguments with a filter'); continue; }
     const at = l.findIndex(y => y[0] === l[i][0]), pair = [nativeAt(l[at][1]), nativeAt(l[i][1])], k = keep(pair), both = mo(CLASS('NSCompoundPredicate'), 'andPredicateWithSubpredicates:', k.p); (rec.joined = rec.joined || []).push(both); l[at] = [l[at][0], both.p, l[at][2]]; l.splice(i, 1);
   }
   return l.map(([index, test]) => [index, test]);
 }
-function inform(rec) { if (rec.code) ask('set', rec.id, base(rec), rec.layers.some(l => l.tweak.active && l.fn) ? rec.script.p : 0n, filtersOf(rec), rec.parent && rec.parent.code && !rec.parent.capture ? rec.parent.id : -1, rec.now === rec.code || rec.layers.some(l => l.tweak.active) && !rec.fixed.some(x => x.tweak.active && x.wanted) ? 1 : 0); }       // the last: does the method have our code
+function obsOf(rec) {                            // the active observer for background threads: [argIndex, keyPathPtr, mode, queuePtr, lockPtr, drainBlockPtr]
+  const l = rec.layers.filter(x => x.tweak.active && x.obs && x.on).pop();
+  return l ? [BigInt(l.arg + 2), l.key ? l.key.p : 0n, l.mode, l.queue.p, l.lock, l.drain.p] : null;
+}
+function inform(rec) { if (rec.code) ask('set', rec.id, base(rec), rec.layers.some(l => l.tweak.active && l.fn) ? rec.script.p : 0n, filtersOf(rec), rec.parent && rec.parent.code && !rec.parent.capture ? rec.parent.id : -1, rec.now === rec.code || rec.layers.some(l => l.tweak.active) && !rec.fixed.some(x => x.tweak.active && x.wanted) ? 1 : 0, obsOf(rec)); }       // the last: does the method have our code
 function makeCode(rec) { rec.script = rec.script || block(inv => scripts(rec, inv), '@'); const [imp, way, old] = ask('make', rec.id, rec.c, rec.sel, rec.types, rec.name).split(' '); rec.capture = way === 'capture'; rec.other = BigInt(old); rec.code = BigInt(imp); }
 function refresh(rec) {                          // puts in place what belongs there: a constant, the hook, or what iOS had
   const f = rec.fixed.filter(x => x.tweak.active && x.wanted).pop(), hooked = rec.layers.some(l => l.tweak.active); if (!f && !rec.code && hooked) makeCode(rec);
@@ -517,6 +552,30 @@ function functionsFor(tweak) {
     filter: (c, sel, n, format) => { const f = lookUp(String(c), String(sel)), one = { arg: Number(n), on: true }; if (!f) { say(id, 'filter: ' + c + ' ' + sel + ' does not exist'); return () => {}; }
       if (!Number.isInteger(one.arg) || one.arg < 0 || (types(text(C('method_getTypeEncoding', f.method)))[one.arg + 3] || '')[0] !== '@') { say(id, 'filter: ' + f.title + ' has no object as argument ' + n); return () => {}; }
       try { const k = keep(String(format)); one.test = mo(CLASS('NSPredicate'), 'predicateWithFormat:', k.p); C('objc_retain', one.test.p); } catch (e) { say(id, 'filter: ' + e); return () => {}; } install(tweak, f, one); return on => { if (one.on === !!on) return; one.on = !!on; if (tweaks.get(id) === tweak) inform(one.rec); }; },
+    observe: (c, sel, n, keyPath, mode, fn) => {
+      const f = lookUp(String(c), String(sel)); if (!f || typeof fn !== 'function') { say(id, 'observe: ' + c + ' ' + sel + (f ? ': no function' : ' does not exist')); return () => {}; }
+      const enc = types(text(C('method_getTypeEncoding', f.method))), arg = Number(n), ret = enc[0] ? enc[0][0] : '';
+      if (!Number.isInteger(arg) || arg < 0 || (enc[arg + 3] || '')[0] !== '@') { say(id, 'observe: ' + f.title + ' has no object as argument ' + n); return () => {}; }
+      const mMode = (mode === 'orig' || mode === null || mode === undefined || mode === -1) ? -1 : mode ? 1 : 0;
+      if (mMode >= 0 && !(mMode === 1 ? 'Bc' : 'vBcCsSiIlLqQ@#*^').includes(ret)) { say(id, 'observe: ' + f.title + ' returns "' + ret + '", which ' + mMode + ' does not fit'); return () => {}; }
+      const queue = mo(CLASS('NSMutableArray'), 'array'), lock = C('calloc', 1n, 8n), key = keyPath ? keep(String(keyPath)) : null;
+      C('objc_retain', queue.p); if (key) C('objc_retain', key.p);
+      const one = { obs: true, arg, key, mode: mMode, cb: fn, queue, lock, drain: null, on: true };
+      one.drain = block(() => {
+        const items = [];
+        C('os_unfair_lock_lock', lock);
+        try {
+          const count = Number(m(queue.p, 'count'));
+          for (let i = 0; i < count; i++) items.push(wrap(nativeAt(m(queue.p, 'objectAtIndex:', BigInt(i)))));
+          if (count) m(queue.p, 'removeAllObjects');
+        } finally { C('os_unfair_lock_unlock', lock); }
+        if (tweak.active && one.on && tweaks.get(id) === tweak) for (const item of items) attempt(tweak, 'observe', fn, item);
+        return undefined;
+      }, '');
+      tweak.timers.add({ stop() { one.on = false; BLOCKS.delete(one.drain); } });
+      install(tweak, f, one);
+      return on => { if (one.on === !!on) return; one.on = !!on; if (tweaks.get(id) === tweak) inform(one.rec); };
+    },
     views: name => views(String(name)), after: (s, fn) => { timer(tweak, Number(s), fn, false); }, every: (s, fn) => timer(tweak, Number(s), fn, true),
     pref: key => { const v = tweak.prefs[key]; return v === undefined ? null : v; }, setPref: (key, v) => { change(tweak, String(key), v); },
     onPrefs: fn => { tweak.onPrefs.push(fn); }, onSwitch: fn => { tweak.onSwitch.push(fn); },

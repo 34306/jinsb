@@ -1,0 +1,75 @@
+name: Build jinsb IPA (arm64e)
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Select latest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode*.app | sort -V | tail -n 1)
+          echo "Using $XCODE"
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - name: Regenerate default_source.json and stay.json
+        run: |
+          python3 tools/make_source.py source --inline jinsb/default_source.json
+          python3 tools/make_stay.py
+
+      - name: Build unsigned arm64e app
+        run: |
+          xcodebuild \
+            -project jinsb.xcodeproj \
+            -scheme jinsb \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            ARCHS=arm64e \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Build universal arm64e + arm64e.x1 slice and package IPA
+        run: |
+          set -e
+          APP="build/Build/Products/Release-iphoneos/jinsb.app"
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          BIN="out/Payload/jinsb.app/jinsb"
+          strip -S "$BIN" || true
+          cp "$BIN" out/jinsb.arm64e
+          cp "$BIN" out/jinsb.x1
+          python3 - out/jinsb.x1 <<'PY'
+          import sys, struct
+          p = sys.argv[1]
+          d = bytearray(open(p, 'rb').read())
+          assert struct.unpack_from('<II', d, 0) == (0xfeedfacf, 0x100000c), 'not a thin arm64 Mach-O'
+          sub = struct.unpack_from('<I', d, 8)[0]
+          assert (sub & 0xffffff) == 2, 'not arm64e'
+          struct.pack_into('<I', d, 8, (sub & 0xff000000) | 12)
+          open(p, 'wb').write(d)
+          PY
+          lipo -create out/jinsb.arm64e out/jinsb.x1 -output "$BIN"
+          lipo -archs "$BIN"
+          (cd out && zip -qr ../jinsb-observe-unsigned.ipa Payload)
+          ls -lh jinsb-observe-unsigned.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: jinsb-observe-unsigned-ipa
+          path: jinsb-observe-unsigned.ipa
+          retention-days: 30

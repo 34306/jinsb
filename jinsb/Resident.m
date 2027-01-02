@@ -25,7 +25,7 @@
 #include <sys/mman.h>
 #include <fcntl.h>
 
-#define MEMORY 0x100000u                      // resident.js: slots, guards, cells, names
+#define MEMORY 0x180000u                      // resident.js: slots, guards, cells, names
 #define LARGEST 0x30000u                      // a script beyond that does not fit through the bridge at once: it goes in parts, ...
 #define PART 0x8000u                          // ... of so many UTF-16 units. As JSON one takes 6 bytes at most: half of what rl_scratch() holds
 #define MOST 0x200000u                        // as large as a package may be (Sources.m). Script.m's engine takes what is beyond that

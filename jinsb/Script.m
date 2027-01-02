@@ -338,6 +338,7 @@ static NSString *const kPrelude = @""
 "function hook(c, sel, fn) { return __hook(String(c), String(sel), fn); }"
 "function always(c, sel, v) { return __always(String(c), String(sel), v ? 1 : 0); }"
 "function filter(c, sel, n, format) { return __filter(String(c), String(sel), Number(n), String(format)); }"
+"function observe(c, sel, n, keyPath, mode, fn) { return __observe(String(c), String(sel), Number(n), keyPath ? String(keyPath) : '', (mode === 'orig' || mode === null || mode === undefined || mode === -1) ? -1 : (mode ? 1 : 0), fn); }"
 "function views(name) { return __views(String(name)); }"
 "function after(seconds, fn) { __after(seconds, fn, false); }"
 "function every(seconds, fn) { return __after(seconds, fn, true); }"
@@ -358,10 +359,15 @@ static void run_guarded(ScriptTweak *tw, NSString *what, void (^block)(void)) {
 // ---------------- always(): a method replaced by a constant ----------------
 // The method's implementation becomes a function the target already has that returns 0 or 1. No code of this app takes
 // part in the call: it works on every thread, costs nothing, and stays when this app goes away.
-@interface ScriptFixed : NSObject { @public uint64_t cls, sel, types, orig, imp; BOOL wanted, on, filter; int token; }
+@interface ScriptFixed : NSObject { @public uint64_t cls, sel, types, orig, imp; BOOL wanted, on, filter, obs; int token; }
 @end
 @implementation ScriptFixed
 @end
+static void js_observe_cb(void *vctx, NSString *value) {
+    ScriptHook *hk = (__bridge ScriptHook *)vctx; ScriptTweak *tw = hk.tweak;
+    if (!tw || !tw.active || !value) return;
+    run_guarded(tw, @"observe", ^{ [hk.fn callWithArguments:@[value]]; });
+}
 static uint64_t constant_function(int one) {
     Class c = one ? object_getClass(NSData.class) : NSObject.class; SEL s = one ? @selector(supportsSecureCoding) : @selector(isProxy);
     const uint32_t *f = (const uint32_t *)((uint64_t)class_getMethodImplementation(c, s) & 0x7fffffffffull);
@@ -369,7 +375,9 @@ static uint64_t constant_function(int one) {
     return f[0] == (one ? 0x52800020u : 0x52800000u) && f[1] == 0xd65f03c0u ? g_pump_sign(inj_there((uint64_t)f)) : 0;       // mov w0, #n ; ret
 }
 static void fixed_apply(ScriptTweak *tw, ScriptFixed *f) {
-    BOOL on = tw.active && f->wanted; if (on == f->on || !g_rl_ready) return; if (f->filter) { rl_filter_set(f->token, on); f->on = on; return; }
+    BOOL on = tw.active && f->wanted; if (on == f->on || !g_rl_ready) return;
+    if (f->filter) { rl_filter_set(f->token, on); f->on = on; return; }
+    if (f->obs) { rl_observe_set(f->token, on); f->on = on; return; }
     rl_c("class_replaceMethod", 4, f->cls, f->sel, on ? f->imp : f->orig, f->types); f->on = on;
 }
 static ScriptFixed *fixed_make(ScriptTweak *tw, NSString *cname, NSString *sname, int one) {
@@ -410,6 +418,16 @@ static ScriptTweak *make_tweak(NSString *identifier) {
         Class k = format ? rl_getClass(plain.UTF8String) : Nil; if (k && meta) k = object_getClass(k); if (format && !k) rl_log(@"[JS %@] filter: class %@ does not exist", t.identifier, plain);
         int token = k && t ? rl_hook_filter(k, sel_registerName(sname.UTF8String), n, format.UTF8String) : -1;
         if (token >= 0) { f = [ScriptFixed new]; f->filter = YES; f->token = token; f->wanted = f->on = YES; [t.fixed addObject:f]; fixed_apply(t, f); }
+        return [JSValue valueWithObject:^(BOOL on) { ScriptTweak *t2 = weak; if (!f || !t2) return; f->wanted = on; fixed_apply(t2, f); } inContext:cc]; };
+    c[@"__observe"] = ^JSValue *(NSString *cname, NSString *sname, int n, NSString *keyPath, int mode, JSValue *fn) {
+        JSContext *cc = [JSContext currentContext]; ScriptTweak *t = weak; ScriptFixed *f = nil; BOOL meta = [cname hasPrefix:@"+"]; NSString *plain = meta || [cname hasPrefix:@"-"] ? [cname substringFromIndex:1] : cname;
+        Class k = t && fn.isObject ? rl_getClass(plain.UTF8String) : Nil; if (k && meta) k = object_getClass(k);
+        if (t && fn.isObject && !k) rl_log(@"[JS %@] observe: class %@ does not exist", t.identifier, plain);
+        if (k && t) {
+            ScriptHook *hk = [ScriptHook new]; hk.tweak = t; hk.fn = fn; hk.name = sname; [t.keep addObject:hk];
+            int token = rl_hook_observe(k, sel_registerName(sname.UTF8String), n, keyPath.length ? keyPath.UTF8String : NULL, mode, js_observe_cb, (__bridge void *)hk);
+            if (token >= 0) { f = [ScriptFixed new]; f->obs = YES; f->token = token; f->wanted = f->on = YES; [t.fixed addObject:f]; fixed_apply(t, f); }
+        }
         return [JSValue valueWithObject:^(BOOL on) { ScriptTweak *t2 = weak; if (!f || !t2) return; f->wanted = on; fixed_apply(t2, f); } inContext:cc]; };
     c[@"__always"] = ^JSValue *(NSString *cname, NSString *sname, int one) {
         JSContext *cc = [JSContext currentContext]; ScriptTweak *t = weak; ScriptFixed *f = t ? fixed_make(t, cname, sname, one) : nil;
