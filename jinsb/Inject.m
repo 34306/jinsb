@@ -637,6 +637,8 @@ static int bootstrap_main(void) {
         if (nth >= (g_live ? 1 : g_target ? 2 : 3)) break;
         if (!g_target && attempt == 0) L(@"[INJ] a thread of another kind stands among SpringBoard's first ones: waiting a few seconds for it to go, please keep the app open");
         if (g_target || attempt % 5 == 4) L(@"[INJ] SpringBoard thread list: %d regular thread(s), then one with flags word 0x%08x - waiting (%d)", nth, stop, attempt + 1);
+        // In the background the wait ends before iOS stops this app with the kernel session open (#163); the next try is a minute later.
+        CHECK(g_target || !g_inj_latest || CFAbsoluteTimeGetCurrent() + 2 < g_inj_latest, "SpringBoard is not ready yet (%d regular threads) and the time in the background is short; nothing was changed", nth);
         if (attempt < (g_target ? 2 : 30)) sleep(2);
     }
     CHECK(nth >= (g_live ? 1 : g_target ? 2 : 3), "SpringBoard thread list (%d regular threads)", nth);
